@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build & runtime outputs
+dist/
+dist-ssr/
+.wrangler/
+*.local
+
+# Environment & secrets (never commit real secrets)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+
+# Local databases & private uploads
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+private-uploads/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test artifacts (may contain screenshots of private data)
+coverage/
+playwright-report/
+test-results/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
