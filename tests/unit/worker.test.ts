@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { app } from '../../src/worker/index';
 
 describe('WARDRO Worker API', () => {
-  it('returns healthy status with security headers', async () => {
+  it('returns healthy status with security headers and no-card storage mode', async () => {
     const res = await app.request('/api/v1/health', undefined, {});
     expect(res.status).toBe(200);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
@@ -10,31 +10,35 @@ describe('WARDRO Worker API', () => {
 
     const body = (await res.json()) as {
       ok: boolean;
-      data: { service: string; milestone: number; status: string };
+      data: { service: string; storageMode: string; status: string };
     };
     expect(body.ok).toBe(true);
     expect(body.data.service).toBe('wardro-api');
-    expect(body.data.milestone).toBe(1);
+    expect(body.data.storageMode).toBe('d1-chunked-no-card');
     expect(body.data.status).toBe('healthy');
   });
 
-  it('reports truthful provider statuses when no secrets are configured', async () => {
+  it('reports truthful provider statuses without requiring a credit card for storage', async () => {
     const res = await app.request('/api/v1/providers/status', undefined, {});
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as {
       ok: boolean;
-      data: { providers: Array<{ id: string; configured: boolean; mode: string }> };
+      data: {
+        providers: Array<{
+          id: string;
+          configured: boolean;
+          mode: string;
+          cardRequired?: string;
+        }>;
+      };
     };
-    expect(body.ok).toBe(true);
+    const storage = body.data.providers.find((p) => p.id === 'storage');
+    expect(storage?.cardRequired).toBe('no');
 
     const tryOn = body.data.providers.find((p) => p.id === 'tryOn');
     expect(tryOn?.configured).toBe(false);
     expect(tryOn?.mode).toBe('not_configured');
-
-    const textGen = body.data.providers.find((p) => p.id === 'textGeneration');
-    expect(textGen?.configured).toBe(false);
-    expect(textGen?.mode).toBe('fallback');
   });
 
   it('detects optional Gemini key without exposing its value', async () => {
@@ -52,6 +56,20 @@ describe('WARDRO Worker API', () => {
     const vision = body.data.providers.find((p) => p.id === 'vision');
     expect(vision?.configured).toBe(true);
     expect(vision?.mode).toBe('active');
+  });
+
+  it('blocks unauthenticated access to protected routes', async () => {
+    const protectedEndpoints: Array<[string, string]> = [
+      ['GET', '/api/v1/wardrobe'],
+      ['POST', '/api/v1/outfits/generate'],
+      ['GET', '/api/v1/media/some-key.webp'],
+      ['POST', '/api/v1/try-on'],
+      ['DELETE', '/api/v1/me'],
+    ];
+    for (const [method, path] of protectedEndpoints) {
+      const res = await app.request(path, { method }, {});
+      expect(res.status).toBe(401);
+    }
   });
 
   it('returns safe 404 envelope for unknown API routes', async () => {

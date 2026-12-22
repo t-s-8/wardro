@@ -1,27 +1,50 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ScanFace,
-  ShieldAlert,
-  ImagePlus,
-  Trash2,
-  Lock,
-  CheckCircle2,
-} from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ScanFace, ShieldAlert, ImagePlus, Trash2, Lock, Check } from 'lucide-react';
 import { PageHeader, ProviderNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card } from '@/components/ui/Display';
 import { useProvidersStatus } from '@/hooks/useProvidersStatus';
+import { useSession } from '@/hooks/useSession';
+import { useToast } from '@/components/ui/Toast';
+import { api, ApiRequestError } from '@/lib/api';
+import { processImageWithCanvas } from '@/lib/imageProcessor';
 
 export function TryOnPage() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const { isAuthenticated } = useSession();
   const { data } = useProvidersStatus();
   const tryOnProvider = data?.providers.find((p) => p.id === 'tryOn');
   const isConfigured = tryOnProvider?.configured ?? false;
 
+  const [sourceFile, setSourceFile] = React.useState<File | null>(null);
   const [personPreview, setPersonPreview] = React.useState<string | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [consentGranted, setConsentGranted] = React.useState(false);
+  const [selectedItemIds, setSelectedItemIds] = React.useState<string[]>([]);
   const [submissionNote, setSubmissionNote] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const wardrobeQuery = useQuery({
+    queryKey: ['wardrobe', 'all'],
+    queryFn: () => api.listWardrobe(),
+    enabled: isAuthenticated,
+  });
+  const jobsQuery = useQuery({
+    queryKey: ['try-on-jobs'],
+    queryFn: api.listTryOnJobs,
+    enabled: isAuthenticated,
+  });
+
+  const deleteJobMutation = useMutation({
+    mutationFn: (jobId: string) => api.deleteTryOnJob(jobId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['try-on-jobs'] });
+      notify({ tone: 'success', title: 'Try-on record and photo deleted' });
+    },
+  });
 
   React.useEffect(() => {
     return () => {
@@ -45,18 +68,26 @@ export function TryOnPage() {
     }
 
     if (personPreview) URL.revokeObjectURL(personPreview);
+    setSourceFile(file);
     setPersonPreview(URL.createObjectURL(file));
   };
 
   const clearPersonalPhoto = () => {
     if (personPreview) URL.revokeObjectURL(personPreview);
     setPersonPreview(null);
+    setSourceFile(null);
     setConsentGranted(false);
     setSubmissionNote(null);
   };
 
-  const handleSubmit = () => {
-    if (!personPreview) {
+  const toggleItem = (id: string) => {
+    setSelectedItemIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleSubmit = async () => {
+    if (!personPreview || !sourceFile) {
       setSubmissionNote('Please upload a well-lit front-facing photograph first.');
       return;
     }
@@ -66,16 +97,44 @@ export function TryOnPage() {
       );
       return;
     }
-    if (!isConfigured) {
+    if (!isAuthenticated || !isConfigured) {
       setSubmissionNote(
-        'Status: provider_not_configured — No virtual try-on provider is currently connected. WARDRO will never substitute a fake generated image. Your photo stayed strictly inside your browser and was not uploaded.',
+        'Status: provider_not_configured — No real virtual try-on provider is currently connected. WARDRO never substitutes a fake generated image. Your photo stayed strictly inside your browser and was not uploaded.',
       );
       return;
     }
-    setSubmissionNote(
-      'Backend try-on job pipeline arrives in Milestone 6 after provider selection.',
-    );
+    if (selectedItemIds.length === 0) {
+      setSubmissionNote('Select at least one garment from your wardrobe.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const processed = await processImageWithCanvas(sourceFile, { maxDimension: 1200 });
+      const uploaded = await api.uploadMedia(
+        processed.blob,
+        processed.filename,
+        'try_on_person',
+      );
+      await api.createTryOnJob({
+        personImageObjectKey: uploaded.objectKey,
+        selectedItemIds,
+        consentGranted: true,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['try-on-jobs'] });
+      setSubmissionNote('Try-on job submitted and queued with the configured provider.');
+    } catch (err) {
+      await queryClient.invalidateQueries({ queryKey: ['try-on-jobs'] });
+      setSubmissionNote(
+        err instanceof ApiRequestError ? err.message : 'Unable to submit try-on request.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const items = wardrobeQuery.data?.items ?? [];
+  const jobs = jobsQuery.data?.jobs ?? [];
 
   return (
     <div>
@@ -94,12 +153,11 @@ export function TryOnPage() {
         <ProviderNotice
           tone="warning"
           title="Honest Provider Requirement"
-          description="High-quality virtual try-on requires dedicated GPU inference. Until you select and configure a real TryOnProvider in Milestone 6, this screen runs full validation and privacy consent checks without transmitting your photo or showing fabricated previews."
+          description="High-quality virtual try-on requires dedicated GPU inference (typically paid). Until a real TryOnProvider is selected and configured, this flow validates consent and inputs without transmitting your photo or showing fake previews."
         />
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
-        {/* Step 1: Photo Upload & Consent */}
         <Card className="p-6 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-editorial text-2xl font-medium text-ink">
@@ -131,7 +189,7 @@ export function TryOnPage() {
                   Choose Personal Photo
                 </span>
                 <span className="mt-1.5 text-xs text-ink-muted">
-                  Kept private in-browser during preview · JPEG, PNG, WebP
+                  Kept private in-browser until provider is configured · JPEG, PNG, WebP
                 </span>
                 <input
                   type="file"
@@ -153,8 +211,7 @@ export function TryOnPage() {
             <ul className="space-y-1.5 text-xs text-ink-secondary">
               <li>• Private by default; never public or used for model training.</li>
               <li>
-                • Used solely for the requested try-on job, then cleared per retention
-                rules.
+                • Used solely for the requested try-on job, never secondary purposes.
               </li>
               <li>
                 • Delete your photo and generated outputs independently of your wardrobe.
@@ -176,25 +233,45 @@ export function TryOnPage() {
           </div>
         </Card>
 
-        {/* Step 2: Garment Selection & Output Area */}
         <div className="flex flex-col gap-6 lg:col-span-6">
           <Card className="p-6">
             <h2 className="font-editorial text-2xl font-medium text-ink">
               2. Select Wardrobe Garments
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
-              Choose one or more garments or a saved outfit from your own closet.
-            </p>
-            <div className="mt-5 border border-dashed border-border bg-surface/60 px-5 py-10 text-center">
-              <p className="text-xs text-ink-muted">
-                No saved garments yet. Add items to your wardrobe to select them here.
-              </p>
-              <Link to="/app/wardrobe/new" className="mt-4 inline-block">
-                <Button variant="secondary" size="sm">
-                  Add Garment
-                </Button>
-              </Link>
-            </div>
+            {items.length === 0 ? (
+              <div className="mt-5 border border-dashed border-border bg-surface/60 px-5 py-10 text-center">
+                <p className="text-xs text-ink-muted">
+                  No saved garments yet. Add items to your wardrobe to select them here.
+                </p>
+                <Link to="/app/wardrobe/new" className="mt-4 inline-block">
+                  <Button variant="secondary" size="sm">
+                    Add Garment
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {items.map((item) => {
+                  const selected = selectedItemIds.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleItem(item.id)}
+                      className={`flex items-center justify-between border px-3 py-2.5 text-left text-xs transition-colors ${
+                        selected
+                          ? 'border-ink bg-ink text-canvas'
+                          : 'border-border bg-paper text-ink hover:border-ink'
+                      }`}
+                    >
+                      <span className="truncate font-medium">{item.name}</span>
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </Card>
 
           <Card className="flex flex-1 flex-col justify-between p-6">
@@ -212,7 +289,7 @@ export function TryOnPage() {
                 ))}
               </div>
 
-              <div className="mt-6 flex min-h-[150px] flex-col items-center justify-center border border-border bg-surface/50 p-6 text-center">
+              <div className="mt-6 flex min-h-[140px] flex-col items-center justify-center border border-border bg-surface/50 p-6 text-center">
                 <ScanFace className="mb-3 h-6 w-6 text-taupe" strokeWidth={1.4} />
                 <p className="text-xs font-medium uppercase tracking-[0.12em] text-ink">
                   No Try-On Result Generated
@@ -228,24 +305,63 @@ export function TryOnPage() {
                   role="status"
                   className="mt-4 flex items-start gap-2.5 border border-warning/40 bg-warning-bg p-3.5 text-xs leading-relaxed text-ink"
                 >
-                  {consentGranted && personPreview && isConfigured ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                  ) : (
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                  )}
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                   <span>{submissionNote}</span>
                 </div>
               )}
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button onClick={handleSubmit} className="flex-1" size="lg">
-                Validate &amp; Check Provider
+            <div className="mt-6">
+              <Button
+                onClick={handleSubmit}
+                disabled={submitting}
+                className="w-full"
+                size="lg"
+              >
+                {submitting ? 'Checking...' : 'Validate & Check Provider'}
               </Button>
             </div>
           </Card>
         </div>
       </div>
+
+      {jobs.length > 0 && (
+        <section className="mt-10 border-t border-border pt-8">
+          <h2 className="mb-4 font-editorial text-2xl font-medium text-ink">
+            Try-On Job History
+          </h2>
+          <div className="space-y-3">
+            {jobs.map((job) => (
+              <Card
+                key={job.id}
+                className="flex flex-wrap items-center justify-between gap-4 p-4"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={job.status === 'succeeded' ? 'success' : 'warning'}>
+                      {job.status}
+                    </Badge>
+                    <span className="text-xs text-ink-muted">
+                      {job.safeErrorCode ?? job.provider}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-secondary">
+                    {job.safeErrorMessage ?? 'Try-on record stored privately.'}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => deleteJobMutation.mutate(job.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

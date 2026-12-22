@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Shirt,
@@ -12,89 +13,121 @@ import { PageHeader, ProviderNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Display';
 import { useProvidersStatus } from '@/hooks/useProvidersStatus';
+import { useSession } from '@/hooks/useSession';
+import { api } from '@/lib/api';
 
 const QUICK_LINKS = [
   {
     to: '/app/wardrobe/new',
     icon: Plus,
     title: 'Add a Garment',
-    description: 'Upload a photo, preview local adjustments, and save attributes.',
+    description: 'Upload a photo, preview local adjustments, and save to your closet.',
   },
   {
     to: '/app/stylist',
     icon: Sparkles,
     title: 'Open AI Stylist',
-    description: 'Configure occasion, style, exclusions, and grounded outfit rules.',
+    description: 'Generate outfits strictly from your actual wardrobe items.',
   },
   {
     to: '/app/try-on',
     icon: ScanFace,
     title: 'Virtual Try-On',
-    description: 'Review privacy safeguards, consent flow, and provider requirements.',
+    description: 'Consent-first preview flow with strict privacy safeguards.',
   },
   {
     to: '/app/planner',
     icon: CalendarDays,
     title: 'Weekly Planner',
-    description: 'Organise upcoming looks across the week and track wear history.',
+    description: 'Schedule outfits across the week and track wear history.',
   },
 ];
 
 export function DashboardPage() {
-  const { data, isLoading, isError } = useProvidersStatus();
-  const activeCount = data?.providers.filter((p) => p.configured).length ?? 0;
-  const totalCount = data?.providers.length ?? 0;
+  const { user, isAuthenticated } = useSession();
+  const { data: providersData, isLoading: loadingProviders } = useProvidersStatus();
+  const { data: wardrobeData } = useQuery({
+    queryKey: ['wardrobe', 'all'],
+    queryFn: () => api.listWardrobe(),
+    enabled: isAuthenticated,
+  });
+  const { data: outfitsData } = useQuery({
+    queryKey: ['outfits'],
+    queryFn: api.listOutfits,
+    enabled: isAuthenticated,
+  });
+  const { data: plannerData } = useQuery({
+    queryKey: ['planner'],
+    queryFn: api.getPlanner,
+    enabled: isAuthenticated,
+  });
+
+  const activeCount = providersData?.providers.filter((p) => p.configured).length ?? 0;
+  const totalCount = providersData?.providers.length ?? 0;
+  const itemCount = wardrobeData?.items.length ?? 0;
+  const outfitCount = outfitsData?.outfits.length ?? 0;
+  const plannedCount = plannerData?.entries.length ?? 0;
 
   return (
     <div>
       <PageHeader
         kicker="Studio Overview"
-        title="Your Atelier"
-        description="A calm workspace for your real clothing archive, grounded outfit planning, and transparent AI status."
+        title={user ? `Welcome, ${user.name}` : 'Your Atelier'}
+        description="A calm workspace for your real clothing archive, grounded outfit planning, and transparent service status."
         actions={
-          <Link to="/app/wardrobe/new">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Add Clothing Item
-            </Button>
-          </Link>
+          isAuthenticated ? (
+            <Link to="/app/wardrobe/new">
+              <Button>
+                <Plus className="h-4 w-4" />
+                Add Clothing Item
+              </Button>
+            </Link>
+          ) : (
+            <Link to="/auth?mode=signup">
+              <Button>Create Private Account</Button>
+            </Link>
+          )
         }
       />
 
-      <div className="mb-8">
-        <ProviderNotice
-          title="Milestone 1 Foundation Active"
-          description="No placeholder garments or fake user data are shown here. Real D1 account storage, R2 photo uploads, and wardrobe persistence are scheduled in Milestones 2–3."
-        />
-      </div>
+      {!isAuthenticated && (
+        <div className="mb-8">
+          <ProviderNotice
+            title="Sign In to Unlock Your Private Closet"
+            description="Create a free account (no credit card required) to persist wardrobe items, images, outfits, wishlist entries, and weekly plans privately in Cloudflare D1."
+          />
+        </div>
+      )}
 
       {/* Honest Summary Strip */}
       <div className="mb-10 grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
         <div className="bg-paper p-6">
           <p className="editorial-kicker">Wardrobe Items</p>
           <p className="mt-3 font-editorial text-4xl font-medium lining-nums tabular-nums text-ink">
-            0
+            {itemCount}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">Awaiting your first upload</p>
+          <p className="mt-1 text-xs text-ink-muted">
+            {itemCount === 0 ? 'Awaiting your first upload' : 'Saved privately in D1'}
+          </p>
         </div>
         <div className="bg-paper p-6">
           <p className="editorial-kicker">Saved Outfits</p>
           <p className="mt-3 font-editorial text-4xl font-medium lining-nums tabular-nums text-ink">
-            0
+            {outfitCount}
           </p>
           <p className="mt-1 text-xs text-ink-muted">Built only from owned pieces</p>
         </div>
         <div className="bg-paper p-6">
-          <p className="editorial-kicker">Planned Days</p>
+          <p className="editorial-kicker">Planned Looks</p>
           <p className="mt-3 font-editorial text-4xl font-medium lining-nums tabular-nums text-ink">
-            0 / 7
+            {plannedCount}
           </p>
-          <p className="mt-1 text-xs text-ink-muted">This week’s rotation</p>
+          <p className="mt-1 text-xs text-ink-muted">Scheduled on your calendar</p>
         </div>
         <div className="bg-paper p-6">
           <p className="editorial-kicker">Connected Providers</p>
           <p className="mt-3 font-editorial text-4xl font-medium lining-nums tabular-nums text-ink">
-            {isLoading ? '—' : isError ? 'N/A' : `${activeCount} / ${totalCount}`}
+            {loadingProviders ? '—' : `${activeCount} / ${totalCount}`}
           </p>
           <Link
             to="/providers"
@@ -144,26 +177,24 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Honest Empty Wardrobe Panel */}
       <Card className="flex flex-col items-start justify-between gap-6 bg-surface/60 p-7 sm:flex-row sm:items-center">
         <div className="flex items-start gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-border bg-paper text-taupe">
             <Shirt className="h-5 w-5" strokeWidth={1.5} />
           </div>
           <div>
-            <p className="editorial-kicker">Getting Started</p>
+            <p className="editorial-kicker">No-Card Storage Active</p>
             <h3 className="mt-1 font-editorial text-2xl font-medium text-ink">
               Begin with five versatile essentials.
             </h3>
             <p className="mt-1 max-w-lg text-xs leading-relaxed text-ink-secondary">
-              Once persistence connects in Milestones 2–3, photographing two tops, two
-              bottoms, and one pair of shoes will immediately unlock deterministic outfit
-              pairing and gap insights.
+              Add two tops, two bottoms, and one pair of shoes to immediately unlock
+              deterministic outfit pairing and gap insights with zero AI keys required.
             </p>
           </div>
         </div>
         <Link to="/app/wardrobe/new" className="shrink-0">
-          <Button variant="secondary">Preview Item Form</Button>
+          <Button variant="secondary">Add Garment</Button>
         </Link>
       </Card>
     </div>

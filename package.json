@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "db:migrate:local": "wrangler d1 migrations apply wardro-db --local",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -19,8 +20,10 @@
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
     "@tanstack/react-query": "^5.76.1",
+    "better-auth": "^1.7.31",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.7.10",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",

@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { cn } from '@/lib/utils';
+import { useSession } from '@/hooks/useSession';
+import { api } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
 
 const PRIMARY_NAV = [
   { to: '/app', label: 'Overview', icon: LayoutGrid, end: true },
@@ -45,6 +48,13 @@ const MOBILE_BOTTOM_NAV = [
 export function AppShell() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const location = useLocation();
+  const { user, isAuthenticated } = useSession();
+  const queryClient = useQueryClient();
+
+  const handleSignOut = async () => {
+    await api.signOut();
+    await queryClient.invalidateQueries();
+  };
 
   React.useEffect(() => {
     setDrawerOpen(false);
@@ -105,10 +115,35 @@ export function AppShell() {
           </div>
         </div>
         <div className="border-t border-border px-5 py-4 text-[11px] leading-relaxed text-ink-muted">
-          <p className="font-medium uppercase tracking-[0.12em] text-ink-secondary">
-            Preview Workspace
-          </p>
-          <p className="mt-1">Accounts &amp; D1 storage connect in Milestone 2.</p>
+          {isAuthenticated && user ? (
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-medium uppercase tracking-[0.12em] text-ink">
+                  {user.name}
+                </p>
+                <p className="truncate text-[10px] text-ink-muted">{user.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="shrink-0 text-[10px] uppercase tracking-[0.12em] text-taupe underline underline-offset-4 hover:text-ink"
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <div>
+              <p className="font-medium uppercase tracking-[0.12em] text-ink-secondary">
+                Guest Session
+              </p>
+              <Link
+                to="/auth?mode=signin"
+                className="mt-1 inline-block text-taupe underline underline-offset-4 hover:text-ink"
+              >
+                Sign in to save your closet
+              </Link>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -191,11 +226,11 @@ export function AppShell() {
               <span className="sm:hidden">Add</span>
             </Link>
             <Link
-              to="/app/settings"
-              aria-label="Profile and privacy settings"
-              className="flex h-9 w-9 items-center justify-center border border-border bg-surface text-xs font-medium text-ink transition-colors hover:border-ink"
+              to={isAuthenticated ? '/app/settings' : '/auth?mode=signin'}
+              aria-label={isAuthenticated ? 'Profile and privacy settings' : 'Sign in'}
+              className="flex h-9 w-9 items-center justify-center border border-border bg-surface text-xs font-medium uppercase text-ink transition-colors hover:border-ink"
             >
-              W
+              {isAuthenticated && user ? user.name.charAt(0).toUpperCase() : 'W'}
             </Link>
           </div>
         </header>

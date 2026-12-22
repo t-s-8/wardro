@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ImagePlus, RotateCw, Trash2, Info } from 'lucide-react';
 import { z } from 'zod';
 import {
@@ -16,21 +17,30 @@ import {
   type WardrobeCategory,
   type WardrobeItemInput,
 } from '@shared/schemas';
-
-type WardrobeItemFormValues = z.input<typeof WardrobeItemInputSchema>;
-import { PageHeader } from '@/components/shared/Common';
+import { PageHeader, ProviderNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Display';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
+import { useSession } from '@/hooks/useSession';
+import { api } from '@/lib/api';
+import { processImageWithCanvas } from '@/lib/imageProcessor';
+
+type WardrobeItemFormValues = z.input<typeof WardrobeItemInputSchema>;
 
 export function WardrobeItemFormPage() {
   const { notify } = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { isAuthenticated } = useSession();
+
+  const [sourceFile, setSourceFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
   const [rotation, setRotation] = React.useState(0);
   const [brightness, setBrightness] = React.useState(100);
   const [contrast, setContrast] = React.useState(100);
+  const [saving, setSaving] = React.useState(false);
 
   const form = useForm<WardrobeItemFormValues, unknown, WardrobeItemInput>({
     resolver: zodResolver(WardrobeItemInputSchema),
@@ -81,18 +91,82 @@ export function WardrobeItemFormPage() {
     }
 
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSourceFile(file);
     setPreviewUrl(URL.createObjectURL(file));
     setRotation(0);
     setBrightness(100);
     setContrast(100);
   };
 
-  const onSubmit = (values: WardrobeItemInput) => {
-    notify({
-      tone: 'info',
-      title: 'Validation passed — storage pending',
-      description: `"${values.name}" passed strict schema validation. Saving to Cloudflare D1 + R2 arrives in Milestones 2–3.`,
-    });
+  const onSubmit = async (values: WardrobeItemInput) => {
+    if (!isAuthenticated) {
+      notify({
+        tone: 'info',
+        title: 'Validation passed — sign in to save',
+        description:
+          'Create a free account to store garments privately in Cloudflare D1.',
+      });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      let originalObjectKey: string | null = null;
+      let enhancedObjectKey: string | null = null;
+
+      if (sourceFile) {
+        // Always compress & store untouched original separately
+        const originalProcessed = await processImageWithCanvas(sourceFile, {
+          rotationDeg: 0,
+          brightness: 100,
+          contrast: 100,
+        });
+        const uploadedOriginal = await api.uploadMedia(
+          originalProcessed.blob,
+          originalProcessed.filename,
+          'garment_original',
+        );
+        originalObjectKey = uploadedOriginal.objectKey;
+
+        // If user applied rotation/brightness/contrast, save adjusted copy separately
+        if (rotation !== 0 || brightness !== 100 || contrast !== 100) {
+          const adjusted = await processImageWithCanvas(sourceFile, {
+            rotationDeg: rotation,
+            brightness,
+            contrast,
+          });
+          const uploadedEnhanced = await api.uploadMedia(
+            adjusted.blob,
+            adjusted.filename,
+            'garment_enhanced',
+          );
+          enhancedObjectKey = uploadedEnhanced.objectKey;
+        }
+      }
+
+      await api.createWardrobeItem({
+        ...values,
+        originalObjectKey,
+        enhancedObjectKey,
+        enhancementAccepted: Boolean(enhancedObjectKey),
+      });
+
+      await queryClient.invalidateQueries({ queryKey: ['wardrobe'] });
+      notify({
+        tone: 'success',
+        title: 'Garment saved',
+        description: `"${values.name}" was added to your private wardrobe.`,
+      });
+      navigate('/app/wardrobe');
+    } catch (err) {
+      notify({
+        tone: 'error',
+        title: 'Could not save garment',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -108,18 +182,26 @@ export function WardrobeItemFormPage() {
       <PageHeader
         kicker="Add Garment"
         title="New Wardrobe Item"
-        description="Your untouched original photo is always kept separate from any lighting or AI studio enhancement."
+        description="Your untouched original photo is always stored separately from any rotation, lighting, or studio enhancement."
       />
+
+      {!isAuthenticated && (
+        <div className="mb-7">
+          <ProviderNotice
+            title="Guest Mode"
+            description="Form validation works right now. Sign in to upload photos and save this garment privately in Cloudflare D1."
+          />
+        </div>
+      )}
 
       <form
         onSubmit={form.handleSubmit(onSubmit)}
         className="grid gap-8 lg:grid-cols-12"
         noValidate
       >
-        {/* Photo Studio Preview */}
         <div className="lg:col-span-5">
           <Card className="p-5">
-            <p className="editorial-kicker mb-3">Garment Photograph (Local Preview)</p>
+            <p className="editorial-kicker mb-3">Garment Photograph</p>
 
             <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden border border-dashed border-border-strong bg-surface">
               {previewUrl ? (
@@ -139,7 +221,7 @@ export function WardrobeItemFormPage() {
                     Select Garment Photo
                   </span>
                   <span className="mt-1.5 text-xs text-ink-muted">
-                    JPEG, PNG, or WebP · Max 10 MB
+                    JPEG, PNG, or WebP · Auto-compressed for no-card D1 storage
                   </span>
                   <input
                     type="file"
@@ -170,6 +252,7 @@ export function WardrobeItemFormPage() {
                     onClick={() => {
                       if (previewUrl) URL.revokeObjectURL(previewUrl);
                       setPreviewUrl(null);
+                      setSourceFile(null);
                       setRotation(0);
                     }}
                   >
@@ -180,7 +263,7 @@ export function WardrobeItemFormPage() {
 
                 <div>
                   <div className="mb-1 flex justify-between text-[11px] text-ink-secondary">
-                    <span>Brightness (non-destructive)</span>
+                    <span>Brightness (saved separately)</span>
                     <span>{brightness}%</span>
                   </div>
                   <input
@@ -194,7 +277,7 @@ export function WardrobeItemFormPage() {
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between text-[11px] text-ink-secondary">
-                    <span>Contrast (non-destructive)</span>
+                    <span>Contrast (saved separately)</span>
                     <span>{contrast}%</span>
                   </div>
                   <input
@@ -212,15 +295,13 @@ export function WardrobeItemFormPage() {
             <div className="mt-4 flex items-start gap-2.5 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-taupe" />
               <p>
-                Photos remain local in your browser until R2 storage is connected. AI
-                attribute recognition is optional and will never overwrite your manual
-                edits.
+                Originals are always preserved untouched. Adjusted images are saved under
+                a separate private key in your account.
               </p>
             </div>
           </Card>
         </div>
 
-        {/* Attributes Form */}
         <Card className="space-y-6 p-6 sm:p-8 lg:col-span-7">
           <div>
             <Label htmlFor="item-name" className="mb-2">
@@ -411,7 +492,13 @@ export function WardrobeItemFormPage() {
             <Link to="/app/wardrobe">
               <Button variant="secondary">Cancel</Button>
             </Link>
-            <Button type="submit">Validate Item Details</Button>
+            <Button type="submit" disabled={saving}>
+              {saving
+                ? 'Saving...'
+                : isAuthenticated
+                  ? 'Save to Wardrobe'
+                  : 'Validate Item Details'}
+            </Button>
           </div>
         </Card>
       </form>

@@ -11,6 +11,8 @@ import { BrandMark } from '@/components/layout/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
+import { useSession } from '@/hooks/useSession';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 const STYLE_OPTIONS = Object.keys(STYLE_LABELS).filter(
@@ -23,11 +25,13 @@ const OCCASION_OPTIONS = Object.keys(OCCASION_LABELS).filter(
 export function OnboardingPage() {
   const navigate = useNavigate();
   const { notify } = useToast();
+  const { isAuthenticated, invalidateSession } = useSession();
   const [selectedStyles, setSelectedStyles] = React.useState<StyleDirection[]>([]);
   const [selectedOccasions, setSelectedOccasions] = React.useState<Occasion[]>([]);
   const [presentation, setPresentation] = React.useState('');
   const [city, setCity] = React.useState('');
   const [consentChecked, setConsentChecked] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
 
   const toggleStyle = (style: StyleDirection) =>
     setSelectedStyles((prev) =>
@@ -41,14 +45,38 @@ export function OnboardingPage() {
         : [...prev, occasion],
     );
 
-  const handleContinue = (skipped: boolean) => {
-    notify({
-      tone: 'info',
-      title: skipped ? 'Onboarding skipped' : 'Preferences captured for preview',
-      description:
-        'Profile preferences will persist to your Cloudflare D1 account once Milestone 2 authentication is connected.',
-    });
-    navigate('/app');
+  const handleContinue = async (skipped: boolean) => {
+    if (!isAuthenticated) {
+      navigate('/app');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.updateProfile({
+        preferredStyles: skipped ? [] : selectedStyles,
+        commonOccasions: skipped ? [] : selectedOccasions,
+        stylePresentation: skipped ? null : presentation || null,
+        locationCity: skipped ? null : city || null,
+        imageProcessingConsent: consentChecked,
+        onboardingCompleted: true,
+      });
+      await invalidateSession();
+      notify({
+        tone: 'success',
+        title: skipped ? 'Onboarding skipped' : 'Preferences saved',
+        description: 'You can update these settings anytime in Profile & Privacy.',
+      });
+      navigate('/app');
+    } catch {
+      notify({
+        tone: 'error',
+        title: 'Unable to save preferences',
+        description: 'You can still continue and update settings later.',
+      });
+      navigate('/app');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -76,7 +104,6 @@ export function OnboardingPage() {
         </p>
 
         <div className="mt-10 space-y-10">
-          {/* Style Preferences */}
           <section className="border-t border-border pt-8">
             <h2 className="font-editorial text-2xl font-medium text-ink">
               1. Preferred Style Directions
@@ -108,7 +135,6 @@ export function OnboardingPage() {
             </div>
           </section>
 
-          {/* Occasions */}
           <section className="border-t border-border pt-8">
             <h2 className="font-editorial text-2xl font-medium text-ink">
               2. Common Occasions
@@ -140,7 +166,6 @@ export function OnboardingPage() {
             </div>
           </section>
 
-          {/* Optional context */}
           <section className="grid gap-6 border-t border-border pt-8 sm:grid-cols-2">
             <div>
               <Label htmlFor="onboard-presentation" className="mb-2">
@@ -166,7 +191,6 @@ export function OnboardingPage() {
             </div>
           </section>
 
-          {/* Privacy Consent */}
           <section className="border border-border-strong bg-surface p-6">
             <div className="flex items-start gap-3">
               <Shield className="mt-0.5 h-5 w-5 shrink-0 text-taupe" />
@@ -175,10 +199,10 @@ export function OnboardingPage() {
                   Image Processing &amp; Privacy Notice
                 </h2>
                 <p className="text-xs leading-relaxed text-ink-secondary">
-                  Wardrobe photos are stored privately for your account only. Optional AI
-                  analysis is never run without your consent. Face or body photographs for
-                  Virtual Try-On require a separate explicit consent step and are never
-                  used to train models.
+                  Wardrobe photos are stored privately for your account only (no-card D1
+                  chunked storage). Optional AI analysis never runs without your consent.
+                  Face or body photographs for Virtual Try-On require a separate explicit
+                  consent step and are never used to train models.
                 </p>
                 <label className="flex cursor-pointer items-start gap-3 pt-1 text-xs text-ink">
                   <input
@@ -197,11 +221,15 @@ export function OnboardingPage() {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-7">
-            <Button variant="ghost" onClick={() => handleContinue(true)}>
+            <Button
+              variant="ghost"
+              disabled={saving}
+              onClick={() => handleContinue(true)}
+            >
               Skip for now
             </Button>
-            <Button size="lg" onClick={() => handleContinue(false)}>
-              Continue to Studio
+            <Button size="lg" disabled={saving} onClick={() => handleContinue(false)}>
+              {saving ? 'Saving...' : 'Continue to Studio'}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>

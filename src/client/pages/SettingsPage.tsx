@@ -1,25 +1,102 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Download, ShieldCheck, Trash2, Server } from 'lucide-react';
 import { PageHeader, ProviderNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Display';
 import { Input, Label } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
+import { useSession } from '@/hooks/useSession';
+import { api } from '@/lib/api';
 
 export function SettingsPage() {
   const { notify } = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user, profile, isAuthenticated, invalidateSession } = useSession();
+
   const [displayName, setDisplayName] = React.useState('');
   const [city, setCity] = React.useState('');
   const [wearTracking, setWearTracking] = React.useState(true);
   const [aiAnalysisOptIn, setAiAnalysisOptIn] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+
+  React.useEffect(() => {
+    if (profile) {
+      setDisplayName(profile.displayName || user?.name || '');
+      setCity(profile.locationCity ?? '');
+      setWearTracking(profile.wearTrackingEnabled);
+      setAiAnalysisOptIn(profile.aiAnalysisOptIn);
+    }
+  }, [profile, user]);
+
+  const handleSave = async () => {
+    if (!isAuthenticated) {
+      notify({ tone: 'info', title: 'Sign in required to save settings' });
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.updateProfile({
+        displayName: displayName.trim() || undefined,
+        locationCity: city.trim() || null,
+        wearTrackingEnabled: wearTracking,
+        aiAnalysisOptIn,
+      });
+      await invalidateSession();
+      notify({ tone: 'success', title: 'Preferences saved' });
+    } catch {
+      notify({ tone: 'error', title: 'Could not save preferences' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExport = async () => {
+    if (!isAuthenticated) {
+      notify({ tone: 'info', title: 'Sign in required to export data' });
+      return;
+    }
+    try {
+      const data = await api.exportData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wardro-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify({ tone: 'success', title: 'Personal data exported' });
+    } catch {
+      notify({ tone: 'error', title: 'Export failed' });
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    try {
+      await api.deleteAccount();
+      await queryClient.clear();
+      notify({
+        tone: 'success',
+        title: 'Account deleted',
+        description: 'All associated records and stored private images were removed.',
+      });
+      navigate('/');
+    } catch {
+      notify({ tone: 'error', title: 'Account deletion failed' });
+    }
+  };
 
   return (
     <div>
       <PageHeader
         kicker="Account & Controls"
         title="Profile & Privacy"
-        description="Manage your style profile, privacy preferences, data export, and independent deletion controls."
+        description="Manage your style profile, privacy preferences, data export, and full cascading account deletion."
         actions={
           <Link to="/providers">
             <Button variant="secondary" size="sm">
@@ -30,12 +107,14 @@ export function SettingsPage() {
         }
       />
 
-      <div className="mb-8">
-        <ProviderNotice
-          title="Account Persistence Pending (Milestone 2)"
-          description="Changes here are interactive preview controls until Cloudflare D1 and Better Auth are connected."
-        />
-      </div>
+      {!isAuthenticated && (
+        <div className="mb-8">
+          <ProviderNotice
+            title="Guest Mode"
+            description="Sign in to update profile settings, export your data, or manage account deletion."
+          />
+        </div>
+      )}
 
       <div className="space-y-6">
         <Card className="p-6 sm:p-8">
@@ -67,17 +146,8 @@ export function SettingsPage() {
             </div>
           </div>
           <div className="mt-6 flex justify-end">
-            <Button
-              onClick={() =>
-                notify({
-                  tone: 'info',
-                  title: 'Awaiting account backend',
-                  description:
-                    'Profile updates persist once D1 + Better Auth connect in Milestone 2.',
-                })
-              }
-            >
-              Save Preferences
+            <Button onClick={handleSave} disabled={saving || !isAuthenticated}>
+              {saving ? 'Saving...' : 'Save Preferences'}
             </Button>
           </div>
         </Card>
@@ -137,38 +207,37 @@ export function SettingsPage() {
             Export &amp; Deletion
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-            Export your structured wardrobe data or permanently delete your account and
-            private stored images once Milestone 2 storage is active.
+            Export your structured wardrobe data as JSON or permanently delete your
+            account and all private stored images via cascading database deletion.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button
               variant="secondary"
-              onClick={() =>
-                notify({
-                  tone: 'info',
-                  title: 'No stored account data yet',
-                  description:
-                    'JSON data export activates alongside D1 account tables in Milestone 2.',
-                })
-              }
+              disabled={!isAuthenticated}
+              onClick={handleExport}
             >
               <Download className="h-4 w-4" />
               Export Personal Data
             </Button>
-            <Button
-              variant="danger"
-              onClick={() =>
-                notify({
-                  tone: 'info',
-                  title: 'No active account to delete',
-                  description:
-                    'Self-service account and R2 image deletion will execute via DELETE /api/v1/me in Milestone 2–3.',
-                })
-              }
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete Account
-            </Button>
+            {!confirmDelete ? (
+              <Button
+                variant="danger"
+                disabled={!isAuthenticated}
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete Account
+              </Button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="danger" onClick={handleDeleteAccount}>
+                  Confirm Permanent Deletion
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  Cancel
+                </Button>
+              </div>
+            )}
           </div>
         </Card>
       </div>

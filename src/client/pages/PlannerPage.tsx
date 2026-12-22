@@ -1,94 +1,255 @@
 import * as React from 'react';
-import { CalendarDays, Check } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, Check, Plus, Trash2 } from 'lucide-react';
+import { OCCASION_LABELS } from '@shared/schemas';
 import { PageHeader, ProviderNotice } from '@/components/shared/Common';
-import { Card } from '@/components/ui/Display';
+import { Badge, Card } from '@/components/ui/Display';
 import { Button } from '@/components/ui/Button';
+import { Input, Label, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
+import { useSession } from '@/hooks/useSession';
+import { api } from '@/lib/api';
 
-const DAYS = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
+function getTodayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export function PlannerPage() {
   const { notify } = useToast();
-  const [trackingEnabled, setTrackingEnabled] = React.useState(true);
+  const queryClient = useQueryClient();
+  const { isAuthenticated, profile } = useSession();
+
+  const [plannedDate, setPlannedDate] = React.useState(getTodayIso());
+  const [occasion, setOccasion] = React.useState('everyday');
+  const [outfitId, setOutfitId] = React.useState('');
+  const [notes, setNotes] = React.useState('');
+
+  const plannerQuery = useQuery({
+    queryKey: ['planner'],
+    queryFn: api.getPlanner,
+    enabled: isAuthenticated,
+  });
+  const outfitsQuery = useQuery({
+    queryKey: ['outfits'],
+    queryFn: api.listOutfits,
+    enabled: isAuthenticated,
+  });
+
+  const addMutation = useMutation({
+    mutationFn: api.createPlannerEntry,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['planner'] });
+      setNotes('');
+      notify({ tone: 'success', title: 'Look scheduled' });
+    },
+    onError: (err) => {
+      notify({
+        tone: 'error',
+        title: 'Could not schedule look',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    },
+  });
+
+  const wornMutation = useMutation({
+    mutationFn: (id: string) => api.markPlannerWorn(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['planner'] });
+      notify({ tone: 'success', title: 'Marked as worn' });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.deletePlannerEntry(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['planner'] }),
+  });
+
+  const trackingEnabled = profile?.wearTrackingEnabled ?? true;
+  const entries = plannerQuery.data?.entries ?? [];
+  const history = plannerQuery.data?.history ?? [];
+  const outfits = outfitsQuery.data?.outfits ?? [];
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated) {
+      notify({
+        tone: 'info',
+        title: 'Sign in required',
+        description: 'Sign in to schedule outfits and record wear history.',
+      });
+      return;
+    }
+    addMutation.mutate({
+      plannedDate,
+      occasion,
+      outfitId: outfitId || null,
+      notes: notes.trim() || undefined,
+    });
+  };
 
   return (
     <div>
       <PageHeader
         kicker="Weekly Rotation"
         title="Outfit Planner"
-        description="Assign saved outfits to upcoming days, mark looks as worn, and prevent repetition using recent wear history."
+        description="Assign saved outfits to upcoming dates, mark looks as worn, and prevent repetition using recent wear history."
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setTrackingEnabled((prev) => !prev);
-              notify({
-                tone: 'info',
-                title: trackingEnabled ? 'Wear tracking paused' : 'Wear tracking enabled',
-                description:
-                  'You can opt out of wear history tracking at any time once accounts connect in Milestone 2.',
-              });
-            }}
-          >
-            {trackingEnabled ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-success" />
-                Wear Tracking: On
-              </>
-            ) : (
-              'Wear Tracking: Off'
-            )}
-          </Button>
+          <Badge tone={trackingEnabled ? 'success' : 'neutral'}>
+            Wear Tracking: {trackingEnabled ? 'On' : 'Off'}
+          </Badge>
         }
       />
 
-      <div className="mb-8">
-        <ProviderNotice
-          title="Weekly Calendar Ready"
-          description="Save outfits from your wardrobe to assign them here. Persistence to Cloudflare D1 arrives in Milestones 2 and 7."
-        />
-      </div>
+      {!isAuthenticated && (
+        <div className="mb-8">
+          <ProviderNotice
+            title="Sign In to Save Your Calendar"
+            description="Schedule looks across upcoming dates and log wear history privately once signed in."
+          />
+        </div>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {DAYS.map((day, idx) => (
-          <Card key={day} className="flex min-h-[190px] flex-col justify-between p-5">
+      <div className="grid gap-8 lg:grid-cols-12">
+        <Card className="h-fit p-6 lg:col-span-4">
+          <h2 className="font-editorial text-2xl font-medium text-ink">
+            Schedule a Look
+          </h2>
+          <form onSubmit={handleAdd} className="mt-5 space-y-4">
             <div>
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <span className="font-editorial text-xl font-medium text-ink">{day}</span>
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-muted">
-                  Day 0{idx + 1}
-                </span>
-              </div>
-              <div className="mt-6 flex flex-col items-center justify-center text-center">
-                <CalendarDays className="mb-2 h-4 w-4 text-ink-muted" strokeWidth={1.4} />
-                <p className="text-xs text-ink-muted">No outfit assigned</p>
-              </div>
+              <Label htmlFor="pln-date" className="mb-2">
+                Date
+              </Label>
+              <Input
+                id="pln-date"
+                type="date"
+                value={plannedDate}
+                onChange={(e) => setPlannedDate(e.target.value)}
+              />
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                notify({
-                  tone: 'info',
-                  title: `Plan for ${day}`,
-                  description:
-                    'Add and save outfits from your real wardrobe first (Milestones 3 & 5).',
-                })
-              }
-              className="mt-4 w-full border border-border py-2 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-secondary transition-colors hover:border-ink hover:text-ink"
-            >
-              Assign Look
-            </button>
-          </Card>
-        ))}
+            <div>
+              <Label htmlFor="pln-occ" className="mb-2">
+                Occasion
+              </Label>
+              <Select
+                id="pln-occ"
+                value={occasion}
+                onChange={(e) => setOccasion(e.target.value)}
+              >
+                {Object.entries(OCCASION_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="pln-outfit" className="mb-2">
+                Saved Outfit (Optional)
+              </Label>
+              <Select
+                id="pln-outfit"
+                value={outfitId}
+                onChange={(e) => setOutfitId(e.target.value)}
+              >
+                <option value="">No outfit linked yet</option>
+                {outfits.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.title}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="pln-notes" className="mb-2">
+                Notes (Optional)
+              </Label>
+              <Input
+                id="pln-notes"
+                placeholder="e.g., Office presentation"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={addMutation.isPending}>
+              <Plus className="h-4 w-4" />
+              {addMutation.isPending ? 'Scheduling...' : 'Add to Calendar'}
+            </Button>
+          </form>
+        </Card>
+
+        <div className="space-y-8 lg:col-span-8">
+          <section className="space-y-3">
+            <h2 className="font-editorial text-2xl font-medium text-ink">
+              Upcoming Entries ({entries.length})
+            </h2>
+            {entries.length === 0 ? (
+              <Card className="flex flex-col items-center justify-center p-10 text-center">
+                <CalendarDays className="mb-2 h-5 w-5 text-ink-muted" strokeWidth={1.4} />
+                <p className="text-xs text-ink-muted">No planned outfits yet.</p>
+              </Card>
+            ) : (
+              entries.map((entry) => (
+                <Card
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-4 p-5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-editorial text-xl font-medium text-ink">
+                        {entry.plannedDate}
+                      </span>
+                      <Badge tone={entry.worn ? 'success' : 'neutral'}>
+                        {entry.worn ? 'Worn' : entry.occasion}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-ink-secondary">
+                      {entry.outfitTitle ?? 'Custom entry'}
+                      {entry.notes ? ` · ${entry.notes}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!entry.worn && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => wornMutation.mutate(entry.id)}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Mark Worn
+                      </Button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Delete planner entry"
+                      onClick={() => deleteMutation.mutate(entry.id)}
+                      className="flex h-9 w-9 items-center justify-center border border-border text-ink-muted hover:border-danger hover:text-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </Card>
+              ))
+            )}
+          </section>
+
+          {history.length > 0 && (
+            <section className="space-y-3 border-t border-border pt-6">
+              <h2 className="font-editorial text-2xl font-medium text-ink">
+                Recent Wear History ({history.length})
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {history.map((h) => (
+                  <Card key={h.id} className="p-4 text-xs">
+                    <p className="font-medium text-ink">{h.wornOn}</p>
+                    <p className="mt-1 text-ink-muted">
+                      {h.notes ?? 'Logged from planner'}
+                    </p>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

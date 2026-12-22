@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AuthSignInSchema,
   AuthSignUpSchema,
@@ -15,26 +16,33 @@ import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/FormControls';
 import { ProviderNotice } from '@/components/shared/Common';
 import { useToast } from '@/components/ui/Toast';
+import { api, ApiRequestError } from '@/lib/api';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
 export function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const initialMode = (searchParams.get('mode') as AuthMode | null) ?? 'signin';
   const [mode, setMode] = React.useState<AuthMode>(
     initialMode === 'signup' || initialMode === 'reset' ? initialMode : 'signin',
   );
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
   const { notify } = useToast();
 
   React.useEffect(() => {
     const paramMode = searchParams.get('mode');
     if (paramMode === 'signin' || paramMode === 'signup' || paramMode === 'reset') {
       setMode(paramMode);
+      setServerError(null);
     }
   }, [searchParams]);
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
+    setServerError(null);
     setSearchParams({ mode: next });
   };
 
@@ -53,13 +61,54 @@ export function AuthPage() {
     defaultValues: { email: '' },
   });
 
-  const handleMilestoneNotice = (action: string) => {
-    notify({
-      tone: 'info',
-      title: `${action} awaits Milestone 2`,
-      description:
-        'Cloudflare D1 database and Better Auth session routes are scheduled next. Your credentials were not transmitted.',
-    });
+  const onSignIn = async (values: AuthSignInInput) => {
+    setServerError(null);
+    setSubmitting(true);
+    try {
+      await api.signIn(values);
+      await queryClient.invalidateQueries();
+      notify({
+        tone: 'success',
+        title: 'Signed in',
+        description: 'Welcome back to your private WARDRO studio.',
+      });
+      navigate('/app');
+    } catch (err) {
+      setServerError(
+        err instanceof ApiRequestError
+          ? err.message
+          : 'Unable to sign in right now. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const onSignUp = async (values: AuthSignUpInput) => {
+    setServerError(null);
+    setSubmitting(true);
+    try {
+      await api.signUp({
+        name: values.displayName,
+        email: values.email,
+        password: values.password,
+      });
+      await queryClient.invalidateQueries();
+      notify({
+        tone: 'success',
+        title: 'Account created',
+        description: 'Your private wardrobe account is ready.',
+      });
+      navigate('/onboarding');
+    } catch (err) {
+      setServerError(
+        err instanceof ApiRequestError
+          ? err.message
+          : 'Unable to create account right now. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -80,7 +129,8 @@ export function AuthPage() {
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-taupe" />
           <p>
             Every WARDRO account is private by default. Photographs, wardrobe records, and
-            try-on inputs are isolated per authenticated user.
+            try-on inputs are isolated per authenticated user with HTTP-only session
+            cookies.
           </p>
         </div>
       </div>
@@ -119,23 +169,34 @@ export function AuthPage() {
             {mode === 'signin' &&
               'Sign in to access your private wardrobe and outfit studio.'}
             {mode === 'signup' &&
-              'Start organising your real wardrobe. No personal photo is required to begin.'}
+              'Start organising your real wardrobe. Stored privately with zero credit card required.'}
             {mode === 'reset' &&
               'Enter your email address to request a recovery link once email delivery is configured.'}
           </p>
 
-          <div className="mt-6">
-            <ProviderNotice
-              tone="warning"
-              title="Authentication Backend Pending (Milestone 2)"
-              description="Form validation is live right now. Real account registration, HTTP-only session cookies, and password reset emails connect when Cloudflare D1 + Better Auth are wired in Milestone 2."
-            />
-          </div>
+          {mode === 'reset' && (
+            <div className="mt-6">
+              <ProviderNotice
+                tone="warning"
+                title="Email Delivery Not Configured"
+                description="Password reset emails require an external email provider in SETUP.md. No email will be faked."
+              />
+            </div>
+          )}
+
+          {serverError && (
+            <div
+              role="alert"
+              className="mt-6 border border-danger/40 bg-danger-bg px-4 py-3 text-xs text-danger"
+            >
+              {serverError}
+            </div>
+          )}
 
           {mode === 'signin' && (
             <form
               className="mt-8 space-y-5"
-              onSubmit={signInForm.handleSubmit(() => handleMilestoneNotice('Sign in'))}
+              onSubmit={signInForm.handleSubmit(onSignIn)}
               noValidate
             >
               <div>
@@ -181,8 +242,8 @@ export function AuthPage() {
                 )}
               </div>
 
-              <Button type="submit" className="w-full" size="lg">
-                Sign In
+              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+                {submitting ? 'Signing In...' : 'Sign In'}
               </Button>
             </form>
           )}
@@ -190,7 +251,7 @@ export function AuthPage() {
           {mode === 'signup' && (
             <form
               className="mt-8 space-y-5"
-              onSubmit={signUpForm.handleSubmit(() => handleMilestoneNotice('Sign up'))}
+              onSubmit={signUpForm.handleSubmit(onSignUp)}
               noValidate
             >
               <div>
@@ -246,8 +307,8 @@ export function AuthPage() {
                 )}
               </div>
 
-              <Button type="submit" className="w-full" size="lg">
-                Create Account
+              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+                {submitting ? 'Creating Account...' : 'Create Account'}
               </Button>
             </form>
           )}
@@ -260,7 +321,7 @@ export function AuthPage() {
                   tone: 'info',
                   title: 'Email delivery not configured',
                   description:
-                    'No password reset email was sent. Email delivery requires configuring a provider in SETUP.md.',
+                    'No password reset email was sent. Configure an email provider in SETUP.md to enable delivery.',
                 }),
               )}
               noValidate
@@ -319,7 +380,7 @@ export function AuthPage() {
         <p className="text-center text-xs text-ink-muted">
           Want to inspect the interface first?{' '}
           <Link to="/app" className="underline underline-offset-4 hover:text-ink">
-            Open the Studio preview
+            Open the Studio
           </Link>
         </p>
       </div>
