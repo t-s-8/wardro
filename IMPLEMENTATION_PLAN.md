@@ -49,11 +49,9 @@
 - [x] `wardrobe_only` and `trend_inspired` modes (missing pieces clearly labelled as shopping suggestions)
 - [x] Save, list, view detail, favourite, rate, delete outfits
 
-## Milestone 6 — Virtual Try-On `[x]`
+## Milestone 6 — Removed
 
-- [x] Full consent-first UI, garment selector, job history, delete action, and backend job routes (`/api/v1/try-on`)
-- [x] Truthful `provider_not_configured` (HTTP `503`) status when no GPU/API provider is connected — **zero fake previews**
-- [!] Real try-on inference requires selecting & configuring a dedicated (typically paid/card) provider in Milestone 6+
+- Virtual try-on is not part of the product and was removed completely (route, page, nav, provider, job handlers, env vars, provider status entry). The `try_on_jobs` table remains unused in `migrations/0001_initial_schema.sql` so existing databases require no new migration.
 
 ## Milestone 7 — Inspiration, Gap Analysis, Wishlist, Planner `[x]`
 

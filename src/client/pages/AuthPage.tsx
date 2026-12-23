@@ -132,9 +132,8 @@ export function AuthPage() {
         <div className="flex items-start gap-3 text-xs leading-relaxed text-ink-secondary">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-taupe" />
           <p>
-            Every WARDRO account is private by default. Photographs, wardrobe records, and
-            try-on inputs are isolated per authenticated user with HTTP-only session
-            cookies.
+            Every WARDRO account is private by default. Photographs and wardrobe records
+            are isolated per authenticated user with HTTP-only session cookies.
           </p>
         </div>
       </div>

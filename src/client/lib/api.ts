@@ -167,19 +167,6 @@ export interface SavedOutfitDto {
   }>;
 }
 
-export interface TryOnJobDto {
-  id: string;
-  provider: string;
-  status: string;
-  personImageObjectKey: string | null;
-  resultImageUrl: string | null;
-  selectedItemIds: string[];
-  safeErrorCode: string | null;
-  safeErrorMessage: string | null;
-  createdAt: string;
-  completedAt: string | null;
-}
-
 export interface InsightsReportDto {
   totalActiveItems: number;
   categoryCounts: Record<string, number>;
@@ -346,7 +333,7 @@ export const api = {
   async uploadMedia(
     file: Blob,
     filename: string,
-    purpose: 'garment_original' | 'garment_enhanced' | 'try_on_person' | 'inspiration',
+    purpose: 'garment_original' | 'garment_enhanced' | 'inspiration',
   ) {
     const form = new FormData();
     form.append('file', file, filename);
@@ -448,22 +435,6 @@ export const api = {
     }),
   deleteOutfit: (id: string) =>
     fetchJson<{ deletedId: string }>(`/api/v1/outfits/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
-
-  // Virtual Try-On
-  listTryOnJobs: () => fetchJson<{ jobs: TryOnJobDto[] }>('/api/v1/try-on'),
-  createTryOnJob: (payload: {
-    personImageObjectKey: string;
-    selectedItemIds: string[];
-    consentGranted: true;
-  }) =>
-    fetchJson<{ jobId: string; status: string }>('/api/v1/try-on', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  deleteTryOnJob: (jobId: string) =>
-    fetchJson<{ deletedId: string }>(`/api/v1/try-on/${encodeURIComponent(jobId)}`, {
       method: 'DELETE',
     }),
 

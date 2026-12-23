@@ -11,7 +11,6 @@ import { WardrobePage } from '@/pages/WardrobePage';
 import { WardrobeItemFormPage } from '@/pages/WardrobeItemFormPage';
 import { StylistPage } from '@/pages/StylistPage';
 import { OutfitDetailPage } from '@/pages/OutfitDetailPage';
-import { TryOnPage } from '@/pages/TryOnPage';
 import { InspirationPage } from '@/pages/InspirationPage';
 import { InsightsPage } from '@/pages/InsightsPage';
 import { WishlistPage } from '@/pages/WishlistPage';
@@ -84,7 +83,6 @@ export function App() {
                 <Route path="wardrobe/new" element={<WardrobeItemFormPage />} />
                 <Route path="stylist" element={<StylistPage />} />
                 <Route path="outfits/:id" element={<OutfitDetailPage />} />
-                <Route path="try-on" element={<TryOnPage />} />
                 <Route path="inspiration" element={<InspirationPage />} />
                 <Route path="insights" element={<InsightsPage />} />
                 <Route path="wishlist" element={<WishlistPage />} />

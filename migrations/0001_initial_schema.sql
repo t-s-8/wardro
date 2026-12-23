@@ -208,7 +208,8 @@ CREATE TABLE IF NOT EXISTS inspiration_items (
 CREATE INDEX IF NOT EXISTS idx_inspiration_user_created ON inspiration_items(user_id, created_at DESC);
 
 -- ---------------------------------------------------------------------------
--- Virtual Try-On Jobs
+-- Virtual Try-On Jobs (UNUSED — virtual try-on was removed from WARDRO.
+-- Table left in place intentionally so existing databases need no new migration.)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS try_on_jobs (
   id TEXT PRIMARY KEY NOT NULL,

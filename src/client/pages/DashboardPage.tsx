@@ -4,7 +4,7 @@ import {
   ArrowRight,
   Shirt,
   Sparkles,
-  ScanFace,
+  BarChart3,
   CalendarDays,
   Plus,
   Server,
@@ -30,10 +30,10 @@ const QUICK_LINKS = [
     description: 'Generate outfits strictly from your actual wardrobe items.',
   },
   {
-    to: '/app/try-on',
-    icon: ScanFace,
-    title: 'Virtual Try-On',
-    description: 'Consent-first preview flow with strict privacy safeguards.',
+    to: '/app/insights',
+    icon: BarChart3,
+    title: 'Gap Insights',
+    description: 'Spot missing essentials, overrepresented colours, and near-duplicates.',
   },
   {
     to: '/app/planner',

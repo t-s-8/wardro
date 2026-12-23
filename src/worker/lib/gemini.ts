@@ -11,7 +11,7 @@ const DEFAULT_MODEL = 'gemini-2.5-flash';
 
 /**
  * Optional Gemini Vision adapter (server-side only).
- * Used strictly for opt-in garment photos — NEVER personal try-on photos.
+ * Used strictly for opt-in garment photos.
  */
 export class GeminiVisionProvider implements VisionProvider {
   readonly name = 'google-gemini';

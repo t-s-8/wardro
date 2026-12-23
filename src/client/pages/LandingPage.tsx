@@ -5,7 +5,6 @@ import {
   Lock,
   Layers,
   Sparkles,
-  ScanFace,
   Compass,
   BarChart3,
   CalendarDays,
@@ -31,29 +30,22 @@ const CAPABILITIES = [
       'Build cohesive outfits strictly from clothes you actually own. Rule-based harmony works out of the box; optional AI adds ranking and reasoning.',
   },
   {
-    icon: ScanFace,
-    number: '03',
-    title: 'Private Virtual Try-On',
-    description:
-      'Consent-first preview workflow designed for real try-on providers. Clear limitations, independent deletion, and zero fake generated images.',
-  },
-  {
     icon: Compass,
-    number: '04',
+    number: '03',
     title: 'Lawful Inspiration',
     description:
       'Save attributed looks you submit or license. Break references into palette and silhouette, then map what you own against what is missing.',
   },
   {
     icon: BarChart3,
-    number: '05',
+    number: '04',
     title: 'Wardrobe Gap Analysis',
     description:
       'Identify overrepresented tones, underrepresented occasions, and versatile essentials that unlock meaningful combinations without impulse buys.',
   },
   {
     icon: CalendarDays,
-    number: '06',
+    number: '05',
     title: 'Planner & Wear History',
     description:
       'Schedule looks across the week, log wear history when desired, and surface neglected pieces instead of repeating the same rotation.',
@@ -87,8 +79,7 @@ export function LandingPage() {
               </h1>
               <p className="mt-6 max-w-lg text-base leading-relaxed text-ink-secondary">
                 Photograph what you own, build a serene digital closet, discover outfits
-                grounded in your actual garments, explore virtual try-on responsibly, and
-                shop with greater clarity.
+                grounded in your actual garments, and shop with greater clarity.
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-4">
                 <Link to="/app">

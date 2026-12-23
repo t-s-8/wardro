@@ -2,12 +2,7 @@ import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import type { StorageProvider } from '@shared/providers';
 import { CHUNK_SIZE_BYTES, createId } from './security';
 
-export type MediaPurpose =
-  | 'garment_original'
-  | 'garment_enhanced'
-  | 'try_on_person'
-  | 'try_on_result'
-  | 'inspiration';
+export type MediaPurpose = 'garment_original' | 'garment_enhanced' | 'inspiration';
 
 export interface StoredMediaMeta {
   objectKey: string;
@@ -61,7 +56,7 @@ export async function checkUserStorageQuota(
       allowed: false,
       usedBytes: usage.usedBytes,
       quotaBytes: usage.quotaBytes,
-      message: `Storage quota exceeded (${usedMb} MB of ${limitMb} MB used). Delete unused photos or try-on results to free space.`,
+      message: `Storage quota exceeded (${usedMb} MB of ${limitMb} MB used). Delete unused photos to free space.`,
     };
   }
   return {

@@ -4,7 +4,6 @@ import {
   LayoutGrid,
   Shirt,
   Sparkles,
-  ScanFace,
   Compass,
   BarChart3,
   ShoppingBag,
@@ -25,7 +24,6 @@ const PRIMARY_NAV = [
   { to: '/app', label: 'Overview', icon: LayoutGrid, end: true },
   { to: '/app/wardrobe', label: 'Wardrobe', icon: Shirt, end: false },
   { to: '/app/stylist', label: 'AI Stylist', icon: Sparkles, end: false },
-  { to: '/app/try-on', label: 'Virtual Try-On', icon: ScanFace, end: false },
   { to: '/app/inspiration', label: 'Inspiration', icon: Compass, end: false },
   { to: '/app/insights', label: 'Insights', icon: BarChart3, end: false },
   { to: '/app/wishlist', label: 'Wishlist', icon: ShoppingBag, end: false },
@@ -41,7 +39,6 @@ const MOBILE_BOTTOM_NAV = [
   { to: '/app', label: 'Home', icon: LayoutGrid, end: true },
   { to: '/app/wardrobe', label: 'Closet', icon: Shirt, end: false },
   { to: '/app/stylist', label: 'Stylist', icon: Sparkles, end: false },
-  { to: '/app/try-on', label: 'Try-On', icon: ScanFace, end: false },
   { to: '/app/planner', label: 'Plan', icon: CalendarDays, end: false },
 ];
 
@@ -245,7 +242,7 @@ export function AppShell() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Quick navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-border bg-canvas/98 backdrop-blur-sm lg:hidden"
+        className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-4 border-t border-border bg-canvas/98 backdrop-blur-sm lg:hidden"
       >
         {MOBILE_BOTTOM_NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink

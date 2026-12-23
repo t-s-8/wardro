@@ -20,19 +20,18 @@ test.describe('WARDRO Milestone 1 Smoke Journeys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('navigates studio routes and validates try-on truthfulness', async ({ page }) => {
+  test('navigates studio routes and provider status cleanly', async ({ page }) => {
     await page.goto('/app');
     await expect(page.getByRole('heading', { name: /your atelier/i })).toBeVisible();
 
-    await page.goto('/app/try-on');
-    await expect(page.getByRole('heading', { name: /virtual try-on/i })).toBeVisible();
-    await expect(page.getByText(/provider not configured/i).first()).toBeVisible();
+    await page.goto('/app/insights');
+    await expect(page.getByRole('heading', { name: /wardrobe insights/i })).toBeVisible();
 
     await page.goto('/providers');
     await expect(
       page.getByRole('heading', { name: /provider & service status/i }),
     ).toBeVisible();
-    await expect(page.getByText(/virtual try-on inference/i)).toBeVisible();
+    await expect(page.getByText(/virtual try-on/i)).toHaveCount(0);
   });
 
   test('wardrobe item form validates required input', async ({ page }) => {

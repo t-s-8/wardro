@@ -201,8 +201,6 @@ export function OnboardingPage() {
                 <p className="text-xs leading-relaxed text-ink-secondary">
                   Wardrobe photos are stored privately for your account only (no-card D1
                   chunked storage). Optional AI analysis never runs without your consent.
-                  Face or body photographs for Virtual Try-On require a separate explicit
-                  consent step and are never used to train models.
                 </p>
                 <label className="flex cursor-pointer items-start gap-3 pt-1 text-xs text-ink">
                   <input

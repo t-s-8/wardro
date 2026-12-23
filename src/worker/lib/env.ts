@@ -8,9 +8,6 @@ export interface Env {
   GEMINI_MODEL?: string;
   IMAGE_ENHANCEMENT_PROVIDER?: string;
   IMAGE_ENHANCEMENT_API_KEY?: string;
-  TRY_ON_PROVIDER?: string;
-  TRY_ON_API_URL?: string;
-  TRY_ON_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   EMAIL_PROVIDER?: string;

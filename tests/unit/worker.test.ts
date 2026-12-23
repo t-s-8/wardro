@@ -37,8 +37,7 @@ describe('WARDRO Worker API', () => {
     expect(storage?.cardRequired).toBe('no');
 
     const tryOn = body.data.providers.find((p) => p.id === 'tryOn');
-    expect(tryOn?.configured).toBe(false);
-    expect(tryOn?.mode).toBe('not_configured');
+    expect(tryOn).toBeUndefined();
   });
 
   it('detects optional Gemini key without exposing its value', async () => {
@@ -64,7 +63,6 @@ describe('WARDRO Worker API', () => {
       ['GET', '/api/v1/wardrobe'],
       ['POST', '/api/v1/outfits/generate'],
       ['GET', '/api/v1/media/some-key.webp'],
-      ['POST', '/api/v1/try-on'],
       ['DELETE', '/api/v1/me'],
     ];
     for (const [method, path] of protectedEndpoints) {

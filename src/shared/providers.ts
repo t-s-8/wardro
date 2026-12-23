@@ -57,33 +57,6 @@ export interface ImageEnhancementProvider {
   }>;
 }
 
-export type TryOnJobStatus =
-  'queued' | 'processing' | 'succeeded' | 'failed' | 'cancelled';
-
-export interface TryOnJobResult {
-  jobId: string;
-  providerJobId: string;
-  status: TryOnJobStatus;
-  resultUrl?: string;
-  safeErrorCode?: string;
-  safeMessage?: string;
-}
-
-export interface TryOnProvider {
-  readonly name: string;
-  readonly isConfigured: boolean;
-  readonly supportsCancellation: boolean;
-  createTryOnJob(input: {
-    personImage: ArrayBuffer;
-    personMimeType: string;
-    garmentImages: Array<{ bytes: ArrayBuffer; mimeType: string; itemId: string }>;
-    garmentMetadata: Array<{ itemId: string; category: WardrobeCategory; name: string }>;
-    userId: string;
-  }): Promise<TryOnJobResult>;
-  getTryOnJob(jobId: string): Promise<TryOnJobResult>;
-  cancelTryOnJob?(jobId: string): Promise<TryOnJobResult>;
-}
-
 export interface InspirationSourceItem {
   externalId: string;
   sourceName: string;

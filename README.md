@@ -5,7 +5,7 @@
 
 ![WARDRO editorial flatlay](./public/images/feature-flatlay.jpg)
 
-WARDRO lets you photograph the clothes you actually own, build a private digital closet, generate grounded outfits using deterministic rules (or optional AI ranking), run wardrobe gap analysis, maintain an intentional shopping wishlist, plan weekly rotations, and walk through a consent-first virtual try-on flow — without fake AI results, scraping, or hidden paid services.
+WARDRO lets you photograph the clothes you actually own, build a private digital closet, generate grounded outfits using deterministic rules (or optional AI ranking), run wardrobe gap analysis, maintain an intentional shopping wishlist, and plan weekly rotations — without fake AI results, scraping, or hidden paid services.
 
 ---
 
@@ -50,8 +50,6 @@ Copy [.env.example](./.env.example) to `.dev.vars` (local, gitignored) or set pr
 | `BETTER_AUTH_URL`           | Optional             | Canonical origin for auth cookies and redirects (defaults to request origin).                                                                               |
 | `GEMINI_API_KEY`            | Optional             | Server-side opt-in garment attribute recognition (`POST /api/v1/wardrobe/:id/analyse`) and outfit ranking. Requires explicit `ai_analysis_opt_in` per user. |
 | `GEMINI_MODEL`              | Optional             | Gemini model override (defaults to `gemini-2.5-flash`).                                                                                                     |
-| `TRY_ON_API_URL`            | Optional             | HTTPS endpoint for a real virtual try-on provider. Expects JSON with base64 images and returns raw image bytes or `{ imageBase64 }`.                        |
-| `TRY_ON_API_KEY`            | Optional             | Bearer token for `TRY_ON_API_URL`.                                                                                                                          |
 | `EMAIL_PROVIDER`            | Optional             | Set to `resend` to enable password-reset email delivery.                                                                                                    |
 | `EMAIL_API_KEY`             | Optional             | API key for the configured email provider.                                                                                                                  |
 | `EMAIL_FROM`                | Optional             | Verified sender address for password-reset emails.                                                                                                          |
@@ -66,10 +64,10 @@ Copy [.env.example](./.env.example) to `.dev.vars` (local, gitignored) or set pr
    - Client compresses uploads to WebP capped at **~250 KB** before leaving the browser.
    - Server enforces a **1.5 MB max per file** and a **20 MB per-user storage quota** (`413 storage_quota_exceeded`), showing live usage in **Settings** with an **80% warning**.
    - At ~250 KB per photo, 20 MB holds roughly **80 garments per user**; the 500 MB free D1 database covers ~25 heavy users or several hundred light accounts.
-2. **Virtual Try-On Requires a Real Provider:** High-quality try-on needs dedicated GPU inference (typically paid). Without `TRY_ON_API_URL` + `TRY_ON_API_KEY`, `POST /api/v1/try-on` records a `failed` row with `provider_not_configured` and returns HTTP `503` — **never a fake preview or fake `202 queued`**.
+2. **No Virtual Try-On:** Virtual try-on is not part of this product.
 3. **Password Reset Requires an Email Provider:** Without `EMAIL_PROVIDER` (`resend`), `EMAIL_API_KEY`, and `EMAIL_FROM`, the `"Forgot?"` link is hidden and `/auth?mode=reset` plainly states recovery is disabled.
 4. **Rate-Limit Pruning:** A daily Cloudflare Workers cron trigger (`0 3 * * *`) prunes expired `rate_limit_buckets` rows older than 24 hours.
-5. **AI Privacy:** Google Gemini's free tier may use prompts/responses to improve models. WARDRO enforces `ai_analysis_opt_in` server-side (`403 ai_opt_in_required`) and never sends personal try-on photographs to Gemini.
+5. **AI Privacy:** Google Gemini's free tier may use prompts/responses to improve models. WARDRO enforces `ai_analysis_opt_in` server-side (`403 ai_opt_in_required`).
 
 ---
 

@@ -27,11 +27,6 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
-                <Link to="/app/try-on" className="hover:text-ink">
-                  Virtual Try-On
-                </Link>
-              </li>
-              <li>
                 <Link to="/app/insights" className="hover:text-ink">
                   Gap Analysis
                 </Link>

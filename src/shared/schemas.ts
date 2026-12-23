@@ -187,7 +187,6 @@ export const ProviderIdSchema = z.enum([
   'vision',
   'textGeneration',
   'imageEnhancement',
-  'tryOn',
   'inspiration',
   'shopping',
   'weather',

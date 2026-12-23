@@ -162,8 +162,7 @@ export function SettingsPage() {
                   Privacy &amp; Data Controls
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                  Control how WARDRO processes your garments and history. Try-on photos
-                  are always governed by a separate, explicit consent step.
+                  Control how WARDRO processes your garments and history.
                 </p>
               </div>
 
@@ -189,7 +188,7 @@ export function SettingsPage() {
                   </p>
                   <p className="text-xs text-ink-muted">
                     When a vision provider is configured, allow sending garment photos for
-                    editable suggestions (never personal try-on photos).
+                    editable suggestions.
                   </p>
                 </div>
                 <input
@@ -241,7 +240,7 @@ export function SettingsPage() {
                     className="border border-warning/40 bg-warning-bg px-3.5 py-2 text-xs text-warning"
                   >
                     You have used {pct}% of your 20 MB storage quota. Delete unused
-                    garment photos or try-on results to free space.
+                    garment photos to free space.
                   </p>
                 )}
               </div>

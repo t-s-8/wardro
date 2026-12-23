@@ -22,7 +22,6 @@ import {
   pruneExpiredRateLimitBuckets,
   type MediaPurpose,
 } from './lib/storage';
-import { isTryOnProviderConfigured } from './lib/try-on';
 import { wardrobeRoutes } from './routes/wardrobe';
 import { featureRoutes } from './routes/features';
 
@@ -101,7 +100,6 @@ function buildProviderStatuses(env: Env): ProviderStatus[] {
   const hasEnhancement = Boolean(
     env.IMAGE_ENHANCEMENT_API_KEY && env.IMAGE_ENHANCEMENT_API_KEY.trim().length > 0,
   );
-  const hasTryOn = isTryOnProviderConfigured(env);
   const hasEmail = isPasswordResetEnabled(env);
   const hasWeather = Boolean(
     env.WEATHER_API_KEY && env.WEATHER_API_KEY.trim().length > 0,
@@ -175,19 +173,6 @@ function buildProviderStatuses(env: Env): ProviderStatus[] {
         ? 'Optional generative enhancement provider configured. Originals are always preserved separately.'
         : 'Non-destructive browser crop, rotate, resize, brightness, and contrast tools work locally with zero keys.',
       cardRequired: 'no',
-    },
-    {
-      id: 'tryOn',
-      label: 'Virtual Try-On Inference',
-      configured: hasTryOn,
-      required: false,
-      mode: hasTryOn ? 'active' : 'not_configured',
-      summary: hasTryOn
-        ? `Provider configured (${env.TRY_ON_PROVIDER ?? 'custom'}). Results are visual approximations only.`
-        : 'Not configured. Full consent, upload, job history, and deletion flows are live, and no fake preview images are ever shown.',
-      privacyNote:
-        'Personal face/body photos must never be sent to training-eligible free-tier APIs.',
-      cardRequired: 'yes',
     },
     {
       id: 'inspiration',
@@ -455,7 +440,7 @@ app.get('/api/v1/me/export', async (c) => {
     );
   }
   const db = c.env.DB;
-  const [profile, wardrobe, outfits, inspiration, wishlist, planner, wearHistory, tryOn] =
+  const [profile, wardrobe, outfits, inspiration, wishlist, planner, wearHistory] =
     await Promise.all([
       db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').bind(user.id).first(),
       db.prepare('SELECT * FROM wardrobe_items WHERE user_id = ?').bind(user.id).all(),
@@ -464,12 +449,6 @@ app.get('/api/v1/me/export', async (c) => {
       db.prepare('SELECT * FROM shopping_wishlist WHERE user_id = ?').bind(user.id).all(),
       db.prepare('SELECT * FROM planner_entries WHERE user_id = ?').bind(user.id).all(),
       db.prepare('SELECT * FROM wear_history WHERE user_id = ?').bind(user.id).all(),
-      db
-        .prepare(
-          'SELECT id, provider, status, selected_item_ids_json, safe_error_code, created_at FROM try_on_jobs WHERE user_id = ?',
-        )
-        .bind(user.id)
-        .all(),
     ]);
 
   return c.json({
@@ -484,7 +463,6 @@ app.get('/api/v1/me/export', async (c) => {
       wishlist: wishlist.results,
       planner: planner.results,
       wearHistory: wearHistory.results,
-      tryOnJobs: tryOn.results,
     },
   });
 });
@@ -499,7 +477,7 @@ app.delete('/api/v1/me', async (c) => {
   }
 
   // ON DELETE CASCADE removes profile, sessions, media_objects + media_chunks,
-  // wardrobe_items, outfits, try_on_jobs, inspiration, wishlist, planner, consents.
+  // wardrobe_items, outfits, inspiration, wishlist, planner, consents.
   await c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(user.id).run();
 
   const isHttps = new URL(c.req.url).protocol === 'https:';
@@ -516,8 +494,6 @@ app.delete('/api/v1/me', async (c) => {
 const VALID_PURPOSES = new Set<MediaPurpose>([
   'garment_original',
   'garment_enhanced',
-  'try_on_person',
-  'try_on_result',
   'inspiration',
 ]);
 
