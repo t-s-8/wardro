@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/FormControls';
 import { ProviderNotice } from '@/components/shared/Common';
 import { useToast } from '@/components/ui/Toast';
+import { useProvidersStatus } from '@/hooks/useProvidersStatus';
 import { api, ApiRequestError } from '@/lib/api';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
@@ -31,6 +32,9 @@ export function AuthPage() {
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const { notify } = useToast();
+  const { data: providersData } = useProvidersStatus();
+  const resetEnabled =
+    providersData?.providers.find((p) => p.id === 'email')?.configured ?? false;
 
   React.useEffect(() => {
     const paramMode = searchParams.get('mode');
@@ -174,12 +178,12 @@ export function AuthPage() {
               'Enter your email address to request a recovery link once email delivery is configured.'}
           </p>
 
-          {mode === 'reset' && (
+          {mode === 'reset' && !resetEnabled && (
             <div className="mt-6">
               <ProviderNotice
                 tone="warning"
-                title="Email Delivery Not Configured"
-                description="Password reset emails require an external email provider in SETUP.md. No email will be faked."
+                title="Password Recovery Is Not Enabled"
+                description="No email delivery provider is configured on this server (EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM). Password reset emails cannot be sent until a provider is added."
               />
             </div>
           )}
@@ -220,13 +224,15 @@ export function AuthPage() {
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <Label htmlFor="signin-password">Password</Label>
-                  <button
-                    type="button"
-                    onClick={() => switchMode('reset')}
-                    className="text-[11px] uppercase tracking-[0.1em] text-ink-muted hover:text-ink"
-                  >
-                    Forgot?
-                  </button>
+                  {resetEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('reset')}
+                      className="text-[11px] uppercase tracking-[0.1em] text-ink-muted hover:text-ink"
+                    >
+                      Forgot?
+                    </button>
+                  )}
                 </div>
                 <Input
                   id="signin-password"
@@ -313,17 +319,30 @@ export function AuthPage() {
             </form>
           )}
 
-          {mode === 'reset' && (
+          {mode === 'reset' && resetEnabled && (
             <form
               className="mt-8 space-y-5"
-              onSubmit={resetForm.handleSubmit(() =>
-                notify({
-                  tone: 'info',
-                  title: 'Email delivery not configured',
-                  description:
-                    'No password reset email was sent. Configure an email provider in SETUP.md to enable delivery.',
-                }),
-              )}
+              onSubmit={resetForm.handleSubmit(async ({ email }) => {
+                setServerError(null);
+                setSubmitting(true);
+                try {
+                  await api.requestPasswordReset(email);
+                  notify({
+                    tone: 'success',
+                    title: 'Reset link sent',
+                    description:
+                      'If an account exists for that email, a password reset link is on its way.',
+                  });
+                } catch (err) {
+                  setServerError(
+                    err instanceof ApiRequestError
+                      ? err.message
+                      : 'Unable to send reset email right now.',
+                  );
+                } finally {
+                  setSubmitting(false);
+                }
+              })}
               noValidate
             >
               <div>
@@ -344,8 +363,8 @@ export function AuthPage() {
                 )}
               </div>
 
-              <Button type="submit" className="w-full" size="lg">
-                Request Recovery Link
+              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+                {submitting ? 'Sending...' : 'Send Reset Link'}
               </Button>
             </form>
           )}

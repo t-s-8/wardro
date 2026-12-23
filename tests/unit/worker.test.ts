@@ -60,6 +60,7 @@ describe('WARDRO Worker API', () => {
 
   it('blocks unauthenticated access to protected routes', async () => {
     const protectedEndpoints: Array<[string, string]> = [
+      ['GET', '/api/v1/me'],
       ['GET', '/api/v1/wardrobe'],
       ['POST', '/api/v1/outfits/generate'],
       ['GET', '/api/v1/media/some-key.webp'],

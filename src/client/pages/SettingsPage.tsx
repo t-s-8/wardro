@@ -14,7 +14,8 @@ export function SettingsPage() {
   const { notify } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, profile, isAuthenticated, invalidateSession } = useSession();
+  const { user, profile, storageUsage, isAuthenticated, invalidateSession } =
+    useSession();
 
   const [displayName, setDisplayName] = React.useState('');
   const [city, setCity] = React.useState('');
@@ -200,6 +201,52 @@ export function SettingsPage() {
               </label>
             </div>
           </div>
+        </Card>
+
+        <Card className="p-6 sm:p-8">
+          <h2 className="font-editorial text-2xl font-medium text-ink">
+            Private Storage Usage
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+            Images are compressed to WebP (~250 KB max) in your browser and stored
+            privately in Cloudflare D1 (no-card free tier, 20 MB per account / 500 MB
+            total database ceiling).
+          </p>
+          {(() => {
+            const usedBytes = storageUsage?.usedBytes ?? 0;
+            const quotaBytes = storageUsage?.quotaBytes ?? 20 * 1024 * 1024;
+            const pct = Math.min(100, Math.round((usedBytes / quotaBytes) * 100));
+            const usedMb = (usedBytes / (1024 * 1024)).toFixed(2);
+            const quotaMb = Math.round(quotaBytes / (1024 * 1024));
+            const warn = pct >= 80;
+            return (
+              <div className="mt-5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-ink">
+                    {usedMb} MB of {quotaMb} MB used ({pct}%)
+                  </span>
+                  <span className="text-ink-muted">
+                    {storageUsage?.objectCount ?? 0} stored images
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-surface-strong">
+                  <div
+                    className={warn ? 'h-full bg-warning' : 'h-full bg-taupe'}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                {warn && (
+                  <p
+                    role="alert"
+                    className="border border-warning/40 bg-warning-bg px-3.5 py-2 text-xs text-warning"
+                  >
+                    You have used {pct}% of your 20 MB storage quota. Delete unused
+                    garment photos or try-on results to free space.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </Card>
 
         <Card className="p-6 sm:p-8">

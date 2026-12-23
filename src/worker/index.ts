@@ -1,8 +1,10 @@
+import type { ScheduledController } from '@cloudflare/workers-types';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import { OnboardingPreferencesSchema, type ProviderStatus } from '@shared/schemas';
-import { createAuth } from './lib/auth';
+import { buildClearAuthCookieHeaders, createAuth } from './lib/auth';
+import { isPasswordResetEnabled } from './lib/email';
 import type { Env, WorkerContext } from './lib/env';
 import {
   checkRateLimit,
@@ -13,10 +15,14 @@ import {
   validateImageUpload,
 } from './lib/security';
 import {
+  checkUserStorageQuota,
   D1ChunkedStorageProvider,
   generateSafeMediaKey,
+  getUserStorageUsage,
+  pruneExpiredRateLimitBuckets,
   type MediaPurpose,
 } from './lib/storage';
+import { isTryOnProviderConfigured } from './lib/try-on';
 import { wardrobeRoutes } from './routes/wardrobe';
 import { featureRoutes } from './routes/features';
 
@@ -95,13 +101,8 @@ function buildProviderStatuses(env: Env): ProviderStatus[] {
   const hasEnhancement = Boolean(
     env.IMAGE_ENHANCEMENT_API_KEY && env.IMAGE_ENHANCEMENT_API_KEY.trim().length > 0,
   );
-  const hasTryOn = Boolean(
-    env.TRY_ON_API_KEY &&
-    env.TRY_ON_API_KEY.trim().length > 0 &&
-    env.TRY_ON_API_URL &&
-    env.TRY_ON_API_URL.trim().length > 0,
-  );
-  const hasEmail = Boolean(env.EMAIL_API_KEY && env.EMAIL_API_KEY.trim().length > 0);
+  const hasTryOn = isTryOnProviderConfigured(env);
+  const hasEmail = isPasswordResetEnabled(env);
   const hasWeather = Boolean(
     env.WEATHER_API_KEY && env.WEATHER_API_KEY.trim().length > 0,
   );
@@ -136,7 +137,7 @@ function buildProviderStatuses(env: Env): ProviderStatus[] {
       required: true,
       mode: hasDb ? 'active' : 'not_configured',
       summary: hasDb
-        ? 'No credit card required. Stores validated images (<=1.5 MB, chunked <=256 KB rows) privately in D1 behind authenticated ownership checks. R2 remains an optional drop-in later.'
+        ? 'No credit card required. Stores validated images (<=1.5 MB/file, 20 MB/user quota, chunked <=256 KB rows) privately in D1 behind authenticated ownership checks. R2 remains an optional drop-in later.'
         : 'Requires D1 database binding.',
       cardRequired: 'no',
     },
@@ -263,33 +264,40 @@ app.get('/api/v1/providers/status', (c) => {
 app.get('/api/v1/me', async (c) => {
   const user = c.get('user');
   if (!user) {
-    return c.json({ ok: true, data: { user: null, profile: null } });
+    return c.json(
+      { ok: false, error: { code: 'unauthorized', message: 'Not signed in.' } },
+      401,
+    );
   }
   if (!c.env.DB) {
-    return c.json({ ok: true, data: { user, profile: null } });
+    return c.json({ ok: true, data: { user, profile: null, storageUsage: null } });
   }
 
-  const profile = await c.env.DB.prepare('SELECT * FROM user_profiles WHERE user_id = ?')
-    .bind(user.id)
-    .first<{
-      user_id: string;
-      display_name: string | null;
-      style_preferences_json: string;
-      favourite_colours_json: string;
-      preferred_occasions_json: string;
-      style_presentation: string | null;
-      location_city: string | null;
-      weather_enabled: number;
-      budget_preference: number | null;
-      wear_tracking_enabled: number;
-      ai_analysis_opt_in: number;
-      onboarding_completed: number;
-    }>();
+  const [profile, storageUsage] = await Promise.all([
+    c.env.DB.prepare('SELECT * FROM user_profiles WHERE user_id = ?')
+      .bind(user.id)
+      .first<{
+        user_id: string;
+        display_name: string | null;
+        style_preferences_json: string;
+        favourite_colours_json: string;
+        preferred_occasions_json: string;
+        style_presentation: string | null;
+        location_city: string | null;
+        weather_enabled: number;
+        budget_preference: number | null;
+        wear_tracking_enabled: number;
+        ai_analysis_opt_in: number;
+        onboarding_completed: number;
+      }>(),
+    getUserStorageUsage(c.env.DB, user.id),
+  ]);
 
   return c.json({
     ok: true,
     data: {
       user,
+      storageUsage,
       profile: profile
         ? {
             displayName: profile.display_name ?? user.name,
@@ -494,6 +502,11 @@ app.delete('/api/v1/me', async (c) => {
   // wardrobe_items, outfits, try_on_jobs, inspiration, wishlist, planner, consents.
   await c.env.DB.prepare('DELETE FROM user WHERE id = ?').bind(user.id).run();
 
+  const isHttps = new URL(c.req.url).protocol === 'https:';
+  for (const cookieHeader of buildClearAuthCookieHeaders(isHttps)) {
+    c.header('Set-Cookie', cookieHeader, { append: true });
+  }
+
   return c.json({ ok: true, data: { deleted: true } });
 });
 
@@ -555,6 +568,20 @@ app.post('/api/v1/media', async (c) => {
     return c.json(
       { ok: false, error: { code: validation.code, message: validation.message } },
       400,
+    );
+  }
+
+  const quota = await checkUserStorageQuota(c.env.DB, user.id, bytes.byteLength);
+  if (!quota.allowed) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: 'storage_quota_exceeded',
+          message: quota.message,
+        },
+      },
+      413,
     );
   }
 
@@ -655,4 +682,11 @@ app.onError((err, c) => {
   );
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  async scheduled(_controller: ScheduledController, env: Env) {
+    if (env.DB) {
+      await pruneExpiredRateLimitBuckets(env.DB);
+    }
+  },
+};

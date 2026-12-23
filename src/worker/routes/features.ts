@@ -17,7 +17,12 @@ import {
 } from '../lib/outfit-engine';
 import { analyzeWardrobeGaps } from '../lib/gap-engine';
 import { GeminiTextProvider } from '../lib/gemini';
-import { D1ChunkedStorageProvider } from '../lib/storage';
+import {
+  checkUserStorageQuota,
+  D1ChunkedStorageProvider,
+  generateSafeMediaKey,
+} from '../lib/storage';
+import { dispatchTryOnRequest, isTryOnProviderConfigured } from '../lib/try-on';
 
 function requireUserAndDb(c: Context<WorkerContext>) {
   const user = c.get('user');
@@ -670,9 +675,7 @@ featureRoutes.post('/try-on', async (c) => {
   const consentId = createId('cns');
   const jobId = createId('try');
   const now = new Date().toISOString();
-  const hasProvider = Boolean(
-    c.env.TRY_ON_API_KEY?.trim() && c.env.TRY_ON_API_URL?.trim(),
-  );
+  const hasProvider = isTryOnProviderConfigured(c.env);
 
   await db
     .prepare(
@@ -717,15 +720,153 @@ featureRoutes.post('/try-on', async (c) => {
     );
   }
 
+  const providerName = c.env.TRY_ON_PROVIDER?.trim() || 'custom-http';
+  await db
+    .prepare(
+      `INSERT INTO try_on_jobs (
+        id, user_id, provider, status, person_image_object_key,
+        selected_item_ids_json, consent_id, created_at
+      ) VALUES (?, ?, ?, 'processing', ?, ?, ?, ?)`,
+    )
+    .bind(
+      jobId,
+      user.id,
+      providerName,
+      parsed.data.personImageObjectKey,
+      JSON.stringify(parsed.data.selectedItemIds),
+      consentId,
+      now,
+    )
+    .run();
+
+  const personStorage = new D1ChunkedStorageProvider(db, user.id, 'try_on_person');
+  const personObj = await personStorage.getObject(parsed.data.personImageObjectKey);
+  if (!personObj) {
+    const failedAt = new Date().toISOString();
+    await db
+      .prepare(
+        'UPDATE try_on_jobs SET status = ?, safe_error_code = ?, safe_error_message = ?, completed_at = ? WHERE id = ? AND user_id = ?',
+      )
+      .bind(
+        'failed',
+        'person_image_missing',
+        'Uploaded reference photograph could not be read.',
+        failedAt,
+        jobId,
+        user.id,
+      )
+      .run();
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: 'person_image_missing',
+          message: 'Uploaded reference photograph could not be read.',
+        },
+      },
+      404,
+    );
+  }
+
+  const garmentStorage = new D1ChunkedStorageProvider(db, user.id, 'garment_original');
+  const garmentImages: Array<{
+    itemId: string;
+    name: string;
+    bytes: Uint8Array;
+    mimeType: string;
+  }> = [];
+
+  for (const itemId of parsed.data.selectedItemIds) {
+    const row = await db
+      .prepare(
+        'SELECT id, name, original_object_key, enhanced_object_key FROM wardrobe_items WHERE id = ? AND user_id = ?',
+      )
+      .bind(itemId, user.id)
+      .first<{
+        id: string;
+        name: string;
+        original_object_key: string | null;
+        enhanced_object_key: string | null;
+      }>();
+    const key = row?.enhanced_object_key ?? row?.original_object_key;
+    if (row && key) {
+      const obj = await garmentStorage.getObject(key);
+      if (obj) {
+        garmentImages.push({
+          itemId: row.id,
+          name: row.name,
+          bytes: new Uint8Array(obj.body),
+          mimeType: obj.contentType,
+        });
+      }
+    }
+  }
+
+  const dispatch = await dispatchTryOnRequest(c.env, {
+    personImage: {
+      bytes: new Uint8Array(personObj.body),
+      mimeType: personObj.contentType,
+    },
+    garmentImages,
+  });
+
+  const finishedAt = new Date().toISOString();
+  if (!dispatch.ok) {
+    await db
+      .prepare(
+        'UPDATE try_on_jobs SET status = ?, safe_error_code = ?, safe_error_message = ?, completed_at = ? WHERE id = ? AND user_id = ?',
+      )
+      .bind('failed', dispatch.code, dispatch.message, finishedAt, jobId, user.id)
+      .run();
+    return c.json(
+      { ok: false, error: { code: dispatch.code, message: dispatch.message } },
+      502,
+    );
+  }
+
+  const quota = await checkUserStorageQuota(db, user.id, dispatch.imageBytes.byteLength);
+  if (!quota.allowed) {
+    await db
+      .prepare(
+        'UPDATE try_on_jobs SET status = ?, safe_error_code = ?, safe_error_message = ?, completed_at = ? WHERE id = ? AND user_id = ?',
+      )
+      .bind('failed', 'storage_quota_exceeded', quota.message, finishedAt, jobId, user.id)
+      .run();
+    return c.json(
+      { ok: false, error: { code: 'storage_quota_exceeded', message: quota.message } },
+      413,
+    );
+  }
+
+  const resultKey = generateSafeMediaKey('try_on_result', dispatch.mimeType);
+  const resultStorage = new D1ChunkedStorageProvider(db, user.id, 'try_on_result');
+  await resultStorage.putObject(
+    resultKey,
+    dispatch.imageBytes.buffer.slice(
+      dispatch.imageBytes.byteOffset,
+      dispatch.imageBytes.byteOffset + dispatch.imageBytes.byteLength,
+    ) as ArrayBuffer,
+    dispatch.mimeType,
+  );
+
+  await db
+    .prepare(
+      'UPDATE try_on_jobs SET status = ?, provider_job_id = ?, result_object_key = ?, completed_at = ? WHERE id = ? AND user_id = ?',
+    )
+    .bind('succeeded', dispatch.providerJobId, resultKey, finishedAt, jobId, user.id)
+    .run();
+
   return c.json(
     {
       ok: true,
       data: {
         jobId,
-        status: 'queued',
+        status: 'succeeded',
+        resultObjectKey: resultKey,
+        resultImageUrl: `/api/v1/media/${encodeURIComponent(resultKey)}`,
       },
     },
-    202,
+    201,
   );
 });
 

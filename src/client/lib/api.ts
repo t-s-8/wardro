@@ -63,6 +63,12 @@ async function fetchJson<T>(input: string, init?: RequestInit): Promise<T> {
   return payload.data as T;
 }
 
+export interface StorageUsageDto {
+  usedBytes: number;
+  quotaBytes: number;
+  objectCount: number;
+}
+
 export interface SessionUser {
   id: string;
   email: string;
@@ -301,9 +307,32 @@ export const api = {
     });
   },
 
+  async requestPasswordReset(email: string) {
+    const res = await fetch('/api/auth/request-password-reset', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        redirectTo: `${window.location.origin}/auth?mode=signin`,
+      }),
+    });
+    if (!res.ok) {
+      throw new ApiRequestError(
+        'reset_unavailable',
+        'Password recovery is not enabled on this server.',
+        res.status,
+      );
+    }
+  },
+
   // Profile & account controls
   me: () =>
-    fetchJson<{ user: SessionUser | null; profile: UserProfile | null }>('/api/v1/me'),
+    fetchJson<{
+      user: SessionUser | null;
+      profile: UserProfile | null;
+      storageUsage: StorageUsageDto | null;
+    }>('/api/v1/me'),
   updateProfile: (patch: Partial<UserProfile> & { imageProcessingConsent?: boolean }) =>
     fetchJson<{ updated: boolean }>('/api/v1/me', {
       method: 'PATCH',

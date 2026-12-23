@@ -20,6 +20,70 @@ export interface StoredMediaMeta {
 }
 
 /**
+ * Per-user storage quota on the free 500 MB D1 database (no card required).
+ * Client compresses uploads to WebP <= ~250 KB (~80 garments per 20 MB user quota).
+ */
+export const MAX_USER_STORAGE_BYTES = 20 * 1024 * 1024; // 20 MB
+
+export async function getUserStorageUsage(
+  db: D1Database,
+  userId: string,
+): Promise<{ usedBytes: number; quotaBytes: number; objectCount: number }> {
+  const row = await db
+    .prepare(
+      'SELECT COALESCE(SUM(byte_size), 0) AS used_bytes, COUNT(*) AS object_count FROM media_objects WHERE user_id = ?',
+    )
+    .bind(userId)
+    .first<{ used_bytes: number; object_count: number }>();
+
+  return {
+    usedBytes: Number(row?.used_bytes ?? 0),
+    quotaBytes: MAX_USER_STORAGE_BYTES,
+    objectCount: Number(row?.object_count ?? 0),
+  };
+}
+
+export async function checkUserStorageQuota(
+  db: D1Database,
+  userId: string,
+  incomingBytes: number,
+  replacingBytes = 0,
+): Promise<
+  | { allowed: true; usedBytes: number; quotaBytes: number }
+  | { allowed: false; usedBytes: number; quotaBytes: number; message: string }
+> {
+  const usage = await getUserStorageUsage(db, userId);
+  const projected = Math.max(0, usage.usedBytes - replacingBytes) + incomingBytes;
+  if (projected > usage.quotaBytes) {
+    const usedMb = (usage.usedBytes / (1024 * 1024)).toFixed(1);
+    const limitMb = Math.round(usage.quotaBytes / (1024 * 1024));
+    return {
+      allowed: false,
+      usedBytes: usage.usedBytes,
+      quotaBytes: usage.quotaBytes,
+      message: `Storage quota exceeded (${usedMb} MB of ${limitMb} MB used). Delete unused photos or try-on results to free space.`,
+    };
+  }
+  return {
+    allowed: true,
+    usedBytes: usage.usedBytes,
+    quotaBytes: usage.quotaBytes,
+  };
+}
+
+export async function pruneExpiredRateLimitBuckets(
+  db: D1Database,
+  maxAgeSeconds = 86_400,
+): Promise<number> {
+  const cutoff = Math.floor(Date.now() / 1000) - maxAgeSeconds;
+  const res = await db
+    .prepare('DELETE FROM rate_limit_buckets WHERE window_start < ?')
+    .bind(cutoff)
+    .run();
+  return Number(res.meta?.changes ?? 0);
+}
+
+/**
  * No-card Cloudflare D1 chunked object storage adapter.
  * Stores binary payloads split into <=256KB BLOB rows inside media_chunks
  * so every row stays well below D1's 2MB row/BLOB limit.

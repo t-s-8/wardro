@@ -289,15 +289,28 @@ export function TryOnPage() {
                 ))}
               </div>
 
-              <div className="mt-6 flex min-h-[140px] flex-col items-center justify-center border border-border bg-surface/50 p-6 text-center">
-                <ScanFace className="mb-3 h-6 w-6 text-taupe" strokeWidth={1.4} />
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-ink">
-                  No Try-On Result Generated
-                </p>
-                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-ink-muted">
-                  Real previews appear only after an approved provider returns a valid
-                  result.
-                </p>
+              <div className="mt-6 flex min-h-[140px] flex-col items-center justify-center overflow-hidden border border-border bg-surface/50 p-6 text-center">
+                {jobs.find((j) => j.status === 'succeeded' && j.resultImageUrl) ? (
+                  <img
+                    src={
+                      jobs.find((j) => j.status === 'succeeded' && j.resultImageUrl)!
+                        .resultImageUrl!
+                    }
+                    alt="Virtual try-on visual approximation result"
+                    className="max-h-[320px] w-full object-contain"
+                  />
+                ) : (
+                  <>
+                    <ScanFace className="mb-3 h-6 w-6 text-taupe" strokeWidth={1.4} />
+                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-ink">
+                      No Try-On Result Generated
+                    </p>
+                    <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-ink-muted">
+                      Real previews appear only after an approved provider returns a valid
+                      result.
+                    </p>
+                  </>
+                )}
               </div>
 
               {submissionNote && (

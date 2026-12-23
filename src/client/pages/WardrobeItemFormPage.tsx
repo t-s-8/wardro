@@ -221,7 +221,7 @@ export function WardrobeItemFormPage() {
                     Select Garment Photo
                   </span>
                   <span className="mt-1.5 text-xs text-ink-muted">
-                    JPEG, PNG, or WebP · Auto-compressed for no-card D1 storage
+                    JPEG, PNG, or WebP · Auto-compressed to WebP (~250 KB max)
                   </span>
                   <input
                     type="file"

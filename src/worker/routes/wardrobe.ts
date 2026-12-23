@@ -10,7 +10,11 @@ import {
   safeJsonParse,
   validateImageUpload,
 } from '../lib/security';
-import { D1ChunkedStorageProvider, generateSafeMediaKey } from '../lib/storage';
+import {
+  checkUserStorageQuota,
+  D1ChunkedStorageProvider,
+  generateSafeMediaKey,
+} from '../lib/storage';
 import { GeminiVisionProvider } from '../lib/gemini';
 import type { WardrobeItemRecord } from '../lib/outfit-engine';
 
@@ -454,11 +458,31 @@ wardrobeRoutes.delete('/:id', async (c) => {
   return c.json({ ok: true, data: { deletedId: itemId } });
 });
 
-// Optional AI Garment Recognition (requires user consent + GEMINI_API_KEY)
+// Optional AI Garment Recognition (requires explicit user opt-in + GEMINI_API_KEY)
 wardrobeRoutes.post('/:id/analyse', async (c) => {
   const ctx = requireUserAndDb(c);
   if ('error' in ctx) return ctx.error;
   const { user, db } = ctx;
+
+  // Enforce explicit AI analysis opt-in server-side before reading image or calling Gemini
+  const profile = await db
+    .prepare('SELECT ai_analysis_opt_in FROM user_profiles WHERE user_id = ?')
+    .bind(user.id)
+    .first<{ ai_analysis_opt_in: number }>();
+
+  if (!profile || profile.ai_analysis_opt_in !== 1) {
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: 'ai_opt_in_required',
+          message:
+            'Enable "Opt-In AI Garment Attribute Estimation" in Profile & Privacy settings before running AI analysis.',
+        },
+      },
+      403,
+    );
+  }
 
   const limit = await checkRateLimit(db, `ai:${user.id}`, 10, 60);
   if (!limit.allowed) {
@@ -616,6 +640,27 @@ wardrobeRoutes.post('/:id/enhance', async (c) => {
     return c.json(
       { ok: false, error: { code: validation.code, message: validation.message } },
       400,
+    );
+  }
+
+  const existingEnhanced = row.enhanced_object_key
+    ? await db
+        .prepare(
+          'SELECT byte_size FROM media_objects WHERE object_key = ? AND user_id = ?',
+        )
+        .bind(row.enhanced_object_key, user.id)
+        .first<{ byte_size: number }>()
+    : null;
+  const quota = await checkUserStorageQuota(
+    db,
+    user.id,
+    bytes.byteLength,
+    existingEnhanced?.byte_size ?? 0,
+  );
+  if (!quota.allowed) {
+    return c.json(
+      { ok: false, error: { code: 'storage_quota_exceeded', message: quota.message } },
+      413,
     );
   }
 
