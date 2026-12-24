@@ -41,4 +41,21 @@ test.describe('WARDRO Milestone 1 Smoke Journeys', () => {
       page.getByText(/item name must be at least 2 characters/i),
     ).toBeVisible();
   });
+
+  test('reset-password page handles expired token and new-password form', async ({
+    page,
+  }) => {
+    await page.goto('/reset-password?error=INVALID_TOKEN');
+    await expect(page.getByText(/reset link invalid or expired/i)).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /request a new reset email/i }),
+    ).toBeVisible();
+
+    await page.goto('/reset-password?token=test-token');
+    await expect(page.getByLabel(/^new password$/i)).toBeVisible();
+    await page.getByLabel(/^new password$/i).fill('short');
+    await page.getByLabel(/confirm new password/i).fill('short');
+    await page.getByRole('button', { name: /update password/i }).click();
+    await expect(page.getByText(/password must be at least 8 characters/i)).toBeVisible();
+  });
 });

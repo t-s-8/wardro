@@ -301,13 +301,33 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email,
-        redirectTo: `${window.location.origin}/auth?mode=signin`,
+        redirectTo: `${window.location.origin}/reset-password`,
       }),
     });
     if (!res.ok) {
       throw new ApiRequestError(
         'reset_unavailable',
         'Password recovery is not enabled on this server.',
+        res.status,
+      );
+    }
+  },
+
+  async resetPassword(input: { token: string; newPassword: string }) {
+    const res = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+    };
+    if (!res.ok) {
+      throw new ApiRequestError(
+        data.code ?? 'reset_failed',
+        data.message ?? 'This reset link is invalid or has expired.',
         res.status,
       );
     }

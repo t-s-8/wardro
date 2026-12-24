@@ -29,6 +29,7 @@ export function AuthPage() {
   const [mode, setMode] = React.useState<AuthMode>(
     initialMode === 'signup' || initialMode === 'reset' ? initialMode : 'signin',
   );
+  const resetSucceeded = searchParams.get('reset') === 'success';
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const { notify } = useToast();
@@ -184,6 +185,15 @@ export function AuthPage() {
                 title="Password Recovery Is Not Enabled"
                 description="No email delivery provider is configured on this server (EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM). Password reset emails cannot be sent until a provider is added."
               />
+            </div>
+          )}
+
+          {mode === 'signin' && resetSucceeded && (
+            <div
+              role="status"
+              className="mt-6 border border-success/40 bg-success-bg px-4 py-3 text-xs text-success"
+            >
+              Your password has been updated. Sign in with your new password.
             </div>
           )}
 
