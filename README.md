@@ -44,17 +44,17 @@ Open `http://localhost:5173`. See [SETUP.md](./SETUP.md) for optional remote dep
 
 Copy [.env.example](./.env.example) to `.dev.vars` (local, gitignored) or set production secrets with `npx wrangler secret put <NAME>`. **Never commit secrets.**
 
-| Variable                    | Required             | Purpose                                                                                                                                                     |
-| --------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`        | **Yes** (≥ 16 chars) | Signs Better Auth session tokens. The Worker throws if missing — no fallback secret exists.                                                                 |
-| `BETTER_AUTH_URL`           | Optional             | Canonical origin for auth cookies and redirects (defaults to request origin).                                                                               |
-| `GEMINI_API_KEY`            | Optional             | Server-side opt-in garment attribute recognition (`POST /api/v1/wardrobe/:id/analyse`) and outfit ranking. Requires explicit `ai_analysis_opt_in` per user. |
-| `GEMINI_MODEL`              | Optional             | Gemini model override (defaults to `gemini-2.5-flash`).                                                                                                     |
-| `EMAIL_PROVIDER`            | Optional             | Set to `resend` to enable password-reset email delivery.                                                                                                    |
-| `EMAIL_API_KEY`             | Optional             | API key for the configured email provider.                                                                                                                  |
-| `EMAIL_FROM`                | Optional             | Verified sender address for password-reset emails.                                                                                                          |
-| `IMAGE_ENHANCEMENT_API_KEY` | Optional             | Reserved for optional external studio enhancement.                                                                                                          |
-| `WEATHER_API_KEY`           | Optional             | Reserved for optional weather context lookup.                                                                                                               |
+| Variable                    | Required             | Purpose                                                                                                                                                                    |
+| --------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`        | **Yes** (≥ 16 chars) | Signs Better Auth session tokens. The Worker throws if missing — no fallback secret exists.                                                                                |
+| `BETTER_AUTH_URL`           | Optional             | Canonical origin for auth cookies and redirects (defaults to request origin).                                                                                              |
+| `GEMINI_API_KEY`            | Optional             | Server-side opt-in garment attribute recognition (`POST /api/v1/wardrobe/:id/analyse`) and outfit ranking. Requires explicit `ai_analysis_opt_in` per user.                |
+| `GEMINI_MODEL`              | Optional             | Gemini model override (defaults to `gemini-2.5-flash`).                                                                                                                    |
+| `EMAIL_PROVIDER`            | Optional             | Set to `resend` or `brevo` to enable password-reset email delivery.                                                                                                        |
+| `EMAIL_API_KEY`             | Optional             | API key for the configured email provider (for Brevo, use a **v3 API key**, not an SMTP key).                                                                              |
+| `EMAIL_FROM`                | Optional             | Verified sender address for password-reset emails (e.g. `WARDRO <address@gmail.com>`). For Brevo, this exact sender address must be verified in the Brevo dashboard first. |
+| `IMAGE_ENHANCEMENT_API_KEY` | Optional             | Reserved for optional external studio enhancement.                                                                                                                         |
+| `WEATHER_API_KEY`           | Optional             | Reserved for optional weather context lookup.                                                                                                                              |
 
 ---
 
@@ -65,7 +65,7 @@ Copy [.env.example](./.env.example) to `.dev.vars` (local, gitignored) or set pr
    - Server enforces a **1.5 MB max per file** and a **20 MB per-user storage quota** (`413 storage_quota_exceeded`), showing live usage in **Settings** with an **80% warning**.
    - At ~250 KB per photo, 20 MB holds roughly **80 garments per user**; the 500 MB free D1 database covers ~25 heavy users or several hundred light accounts.
 2. **No Virtual Try-On:** Virtual try-on is not part of this product.
-3. **Password Reset Requires an Email Provider:** Without `EMAIL_PROVIDER` (`resend`), `EMAIL_API_KEY`, and `EMAIL_FROM`, the `"Forgot?"` link is hidden and `/auth?mode=reset` plainly states recovery is disabled.
+3. **Password Reset Requires an Email Provider:** Without `EMAIL_PROVIDER` (`resend` or `brevo`), `EMAIL_API_KEY`, and `EMAIL_FROM`, the `"Forgot?"` link is hidden and `/auth?mode=reset` plainly states recovery is disabled. When using Brevo, the sender address in `EMAIL_FROM` must be verified in the Brevo dashboard first or Brevo will reject sends.
 4. **Rate-Limit Pruning:** A daily Cloudflare Workers cron trigger (`0 3 * * *`) prunes expired `rate_limit_buckets` rows older than 24 hours.
 5. **AI Privacy:** Google Gemini's free tier may use prompts/responses to improve models. WARDRO enforces `ai_analysis_opt_in` server-side (`403 ai_opt_in_required`).
 
