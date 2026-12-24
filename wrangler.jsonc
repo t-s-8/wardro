@@ -20,6 +20,9 @@
   "triggers": {
     "crons": ["0 3 * * *"],
   },
+  "images": {
+    "binding": "IMAGES",
+  },
   "observability": {
     "enabled": false,
   },

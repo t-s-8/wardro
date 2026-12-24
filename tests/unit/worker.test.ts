@@ -63,6 +63,7 @@ describe('WARDRO Worker API', () => {
       ['GET', '/api/v1/wardrobe'],
       ['POST', '/api/v1/outfits/generate'],
       ['GET', '/api/v1/media/some-key.webp'],
+      ['GET', '/api/v1/media/cutout/itm_123'],
       ['DELETE', '/api/v1/me'],
     ];
     for (const [method, path] of protectedEndpoints) {

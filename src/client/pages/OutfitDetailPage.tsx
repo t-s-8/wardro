@@ -7,6 +7,7 @@ import { Badge, Card, EmptyState, Skeleton } from '@/components/ui/Display';
 import { useSession } from '@/hooks/useSession';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
+import { OutfitCompositionCard } from '@/components/outfit/OutfitCompositionCard';
 
 export function OutfitDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -102,6 +103,10 @@ export function OutfitDetailPage() {
               </>
             }
           />
+
+          <div className="mb-10">
+            <OutfitCompositionCard title={outfit.title} items={outfit.items} />
+          </div>
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {outfit.items.map((item) => (

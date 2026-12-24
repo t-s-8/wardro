@@ -144,12 +144,19 @@ export function WardrobeItemFormPage() {
         }
       }
 
-      await api.createWardrobeItem({
+      const created = await api.createWardrobeItem({
         ...values,
         originalObjectKey,
         enhancedObjectKey,
         enhancementAccepted: Boolean(enhancedObjectKey),
       });
+
+      // Warm the background-removed cutout non-blockingly so outfits load faster later
+      if (created.item?.id && (originalObjectKey || enhancedObjectKey)) {
+        void fetch(`/api/v1/media/cutout/${encodeURIComponent(created.item.id)}`, {
+          credentials: 'include',
+        }).catch(() => undefined);
+      }
 
       await queryClient.invalidateQueries({ queryKey: ['wardrobe'] });
       notify({
@@ -292,11 +299,20 @@ export function WardrobeItemFormPage() {
               </div>
             )}
 
+            <div className="mt-4 space-y-2 border-t border-border pt-4 text-xs leading-relaxed text-ink-secondary">
+              <p className="editorial-kicker text-ink">Shooting Guide</p>
+              <p>
+                Photograph <strong>one item</strong> flat-lay on a{' '}
+                <strong>plain contrasting surface</strong>, filling the frame. A hanger,
+                mannequin, or busy background will survive the cutout.
+              </p>
+            </div>
+
             <div className="mt-4 flex items-start gap-2.5 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-taupe" />
               <p>
-                Originals are always preserved untouched. Adjusted images are saved under
-                a separate private key in your account.
+                Your untouched original photo is always kept one tap away and stored
+                separately from any adjusted copy.
               </p>
             </div>
           </Card>

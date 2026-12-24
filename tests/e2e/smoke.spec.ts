@@ -34,8 +34,14 @@ test.describe('WARDRO Milestone 1 Smoke Journeys', () => {
     await expect(page.getByText(/virtual try-on/i)).toHaveCount(0);
   });
 
-  test('wardrobe item form validates required input', async ({ page }) => {
+  test('wardrobe item form validates required input and displays shooting guide', async ({
+    page,
+  }) => {
     await page.goto('/app/wardrobe/new');
+    await expect(page.getByText(/shooting guide/i)).toBeVisible();
+    await expect(
+      page.getByText(/busy background will survive the cutout/i),
+    ).toBeVisible();
     await page.getByRole('button', { name: /validate item details/i }).click();
     await expect(
       page.getByText(/item name must be at least 2 characters/i),

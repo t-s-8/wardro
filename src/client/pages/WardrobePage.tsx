@@ -32,6 +32,9 @@ export function WardrobePage() {
   const [category, setCategory] = React.useState<WardrobeCategory | 'all'>('all');
   const [status, setStatus] = React.useState<ItemStatus | 'all'>('all');
   const [sort, setSort] = React.useState<'newest' | 'name' | 'category'>('newest');
+  const [showOriginalIds, setShowOriginalIds] = React.useState<Record<string, boolean>>(
+    {},
+  );
 
   const query = useQuery({
     queryKey: ['wardrobe', { search, category, status, sort }],
@@ -224,17 +227,26 @@ export function WardrobePage() {
       {items.length > 0 && (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item: WardrobeItemDto) => {
-            const imgUrl = item.enhancedImageUrl ?? item.originalImageUrl;
+            const hasPhoto = Boolean(item.originalImageUrl || item.enhancedImageUrl);
+            const viewingOriginal = Boolean(showOriginalIds[item.id]);
+            const imgUrl = hasPhoto
+              ? viewingOriginal
+                ? (item.originalImageUrl ?? item.enhancedImageUrl)
+                : `/api/v1/media/cutout/${encodeURIComponent(item.id)}`
+              : null;
             const isFav = item.status === 'favourite';
             return (
               <Card key={item.id} className="flex flex-col overflow-hidden">
-                <div className="relative aspect-[4/5] bg-surface">
+                <div
+                  className="relative aspect-[4/5]"
+                  style={{ backgroundColor: '#F7F5F1' }}
+                >
                   {imgUrl ? (
                     <img
                       src={imgUrl}
                       alt={item.name}
                       loading="lazy"
-                      className="h-full w-full object-cover"
+                      className={`h-full w-full ${viewingOriginal ? 'object-cover' : 'object-contain p-3'}`}
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-ink-muted">
@@ -246,6 +258,20 @@ export function WardrobePage() {
                       {STATUS_LABELS[item.status as ItemStatus] ?? item.status}
                     </Badge>
                   </div>
+                  {hasPhoto && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowOriginalIds((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      className="absolute right-3 bottom-3 border border-border-strong bg-paper/95 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink"
+                    >
+                      {viewingOriginal ? 'View Cutout' : 'View Original'}
+                    </button>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-5">
                   <div>

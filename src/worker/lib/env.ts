@@ -1,7 +1,8 @@
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, ImagesBinding } from '@cloudflare/workers-types';
 
 export interface Env {
   DB?: D1Database;
+  IMAGES?: ImagesBinding;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   GEMINI_API_KEY?: string;

@@ -579,6 +579,98 @@ app.post('/api/v1/media', async (c) => {
   );
 });
 
+// Private garment cutout endpoint (Cloudflare Images foreground segmentation; never stored in D1)
+app.get('/api/v1/media/cutout/:itemId', async (c) => {
+  const user = c.get('user');
+  if (!user || !c.env.DB) {
+    return c.json(
+      { ok: false, error: { code: 'unauthorized', message: 'Please sign in.' } },
+      401,
+    );
+  }
+  const itemId = c.req.param('itemId');
+  const row = await c.env.DB.prepare(
+    'SELECT id, original_object_key, enhanced_object_key FROM wardrobe_items WHERE id = ? AND user_id = ?',
+  )
+    .bind(itemId, user.id)
+    .first<{
+      id: string;
+      original_object_key: string | null;
+      enhanced_object_key: string | null;
+    }>();
+
+  if (!row) {
+    return c.json(
+      { ok: false, error: { code: 'not_found', message: 'Garment not found.' } },
+      404,
+    );
+  }
+
+  const key = row.enhanced_object_key ?? row.original_object_key;
+  if (!key) {
+    return c.json(
+      { ok: false, error: { code: 'media_missing', message: 'Garment has no photo.' } },
+      404,
+    );
+  }
+
+  const storage = new D1ChunkedStorageProvider(c.env.DB, user.id, 'garment_original');
+  const file = await storage.getObject(key);
+  if (!file) {
+    return c.json(
+      { ok: false, error: { code: 'media_missing', message: 'Image not found.' } },
+      404,
+    );
+  }
+
+  if (c.env.IMAGES) {
+    try {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(file.body));
+          controller.close();
+        },
+      });
+      const result = await c.env.IMAGES.input(
+        stream as unknown as Parameters<typeof c.env.IMAGES.input>[0],
+      )
+        .transform({
+          segment: 'foreground',
+          width: 640,
+          height: 640,
+          fit: 'contain',
+          background: 'rgba(0,0,0,0)',
+        })
+        .output({ format: 'image/webp', quality: 82 });
+
+      const transformed = result.response();
+      const outputBytes = await transformed.arrayBuffer();
+      return new Response(outputBytes, {
+        status: transformed.status,
+        headers: {
+          'Content-Type': transformed.headers.get('content-type') ?? 'image/webp',
+          'Cache-Control': 'private, max-age=604800',
+          Vary: 'Cookie',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    } catch {
+      // segment: 'foreground' is unsupported in local dev — fall back honestly to original
+    }
+  }
+
+  return new Response(file.body, {
+    status: 200,
+    headers: {
+      'Content-Type': file.contentType,
+      'Cache-Control': 'private, max-age=60',
+      Vary: 'Cookie',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Cutout-Fallback': 'true',
+    },
+  });
+});
+
 app.get('/api/v1/media/:key', async (c) => {
   const user = c.get('user');
   if (!user || !c.env.DB) {

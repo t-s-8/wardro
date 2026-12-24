@@ -17,6 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useProvidersStatus } from '@/hooks/useProvidersStatus';
 import { useSession } from '@/hooks/useSession';
 import { api, type GeneratedOutfitDto } from '@/lib/api';
+import { OutfitCompositionCard } from '@/components/outfit/OutfitCompositionCard';
 
 export function StylistPage() {
   const { notify } = useToast();
@@ -300,7 +301,11 @@ export function StylistPage() {
                     {outfit.explanation}
                   </p>
 
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-5">
+                    <OutfitCompositionCard title={outfit.title} items={outfit.items} />
+                  </div>
+
+                  <div className="mt-5 grid gap-2 sm:grid-cols-2">
                     {outfit.items.map((item) => (
                       <div
                         key={item.id}
