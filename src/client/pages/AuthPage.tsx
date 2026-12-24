@@ -14,9 +14,9 @@ import {
 import { BrandMark } from '@/components/layout/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/FormControls';
-import { ProviderNotice } from '@/components/shared/Common';
+import { InlineNotice } from '@/components/shared/Common';
 import { useToast } from '@/components/ui/Toast';
-import { useProvidersStatus } from '@/hooks/useProvidersStatus';
+import { useCapabilities } from '@/hooks/useCapabilities';
 import { api, ApiRequestError } from '@/lib/api';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
@@ -33,9 +33,8 @@ export function AuthPage() {
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const { notify } = useToast();
-  const { data: providersData } = useProvidersStatus();
-  const resetEnabled =
-    providersData?.providers.find((p) => p.id === 'email')?.configured ?? false;
+  const { data: capabilities } = useCapabilities();
+  const resetEnabled = capabilities?.passwordResetAvailable ?? false;
 
   React.useEffect(() => {
     const paramMode = searchParams.get('mode');
@@ -172,18 +171,19 @@ export function AuthPage() {
           <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
             {mode === 'signin' &&
               'Sign in to access your private wardrobe and outfit studio.'}
-            {mode === 'signup' &&
-              'Start organising your real wardrobe. Stored privately with zero credit card required.'}
+            {mode === 'signup' && 'Start organising your real wardrobe privately.'}
             {mode === 'reset' &&
-              'Enter your email address to request a recovery link once email delivery is configured.'}
+              (resetEnabled
+                ? 'Enter your email address and we will send you a link to reset your password.'
+                : 'Account recovery is currently unavailable.')}
           </p>
 
           {mode === 'reset' && !resetEnabled && (
             <div className="mt-6">
-              <ProviderNotice
+              <InlineNotice
                 tone="warning"
-                title="Password Recovery Is Not Enabled"
-                description="No email delivery provider is configured on this server (EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM). Password reset emails cannot be sent until a provider is added."
+                title="Password Reset Is Not Available Yet"
+                description="Password reset emails are not turned on right now. Please contact the site owner if you need help signing in."
               />
             </div>
           )}

@@ -116,8 +116,8 @@ function requireUserAndDb(c: Context<WorkerContext>) {
         {
           ok: false,
           error: {
-            code: 'db_unavailable',
-            message: 'Database binding is not configured.',
+            code: 'service_unavailable',
+            message: 'This service is temporarily unavailable. Please try again shortly.',
           },
         },
         503,
@@ -477,7 +477,7 @@ wardrobeRoutes.post('/:id/analyse', async (c) => {
         error: {
           code: 'ai_opt_in_required',
           message:
-            'Enable "Opt-In AI Garment Attribute Estimation" in Profile & Privacy settings before running AI analysis.',
+            'Turn on "Automatic Photo Tagging" in Profile & Privacy settings first.',
         },
       },
       403,
@@ -504,9 +504,9 @@ wardrobeRoutes.post('/:id/analyse', async (c) => {
       {
         ok: false,
         error: {
-          code: 'provider_not_configured',
+          code: 'feature_unavailable',
           message:
-            'AI garment recognition is optional and requires GEMINI_API_KEY in server secrets. You can continue entering attributes manually.',
+            'Automatic photo tagging is not available yet. You can enter details manually.',
         },
       },
       503,
@@ -616,9 +616,9 @@ wardrobeRoutes.post('/:id/enhance', async (c) => {
       {
         ok: false,
         error: {
-          code: 'provider_not_configured',
+          code: 'feature_unavailable',
           message:
-            'Generative AI studio enhancement requires an optional configured provider. Use the built-in browser crop/lighting controls to upload an adjusted copy separately.',
+            'Automatic photo enhancement is not available yet. Use the built-in crop and lighting controls instead.',
         },
       },
       503,

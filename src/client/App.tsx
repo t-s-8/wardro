@@ -17,7 +17,6 @@ import { InsightsPage } from '@/pages/InsightsPage';
 import { WishlistPage } from '@/pages/WishlistPage';
 import { PlannerPage } from '@/pages/PlannerPage';
 import { SettingsPage } from '@/pages/SettingsPage';
-import { ProvidersPage } from '@/pages/ProvidersPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -77,7 +76,6 @@ export function App() {
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/onboarding" element={<OnboardingPage />} />
-              <Route path="/providers" element={<ProvidersPage />} />
 
               <Route path="/app" element={<AppShell />}>
                 <Route index element={<DashboardPage />} />

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Plus } from 'lucide-react';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { formatColourLabel } from '@shared/schemas';
+import { PageHeader } from '@/components/shared/Common';
+import { ColourSwatchDot } from '@/components/ui/ColourPicker';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, Skeleton } from '@/components/ui/Display';
 import { useSession } from '@/hooks/useSession';
@@ -25,13 +27,6 @@ export function InsightsPage() {
         title="Wardrobe Insights"
         description="Understand what you already have in abundance, which occasions lack coverage, and where a single intentional piece unlocks versatility."
       />
-
-      <div className="mb-8">
-        <ProviderNotice
-          title="Deterministic Analysis Engine"
-          description="Gap insights calculate strictly from your real wardrobe inventory and never fabricate live product prices, merchant reviews, or invented closet counts."
-        />
-      </div>
 
       {isAuthenticated && query.isLoading && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -112,7 +107,12 @@ export function InsightsPage() {
               <div className="flex flex-wrap gap-2">
                 {Object.entries(report.colourCounts).map(([col, count]) => (
                   <Badge key={col} tone="neutral">
-                    {col} · {count}
+                    <span className="inline-flex items-center gap-1.5">
+                      <ColourSwatchDot colour={col} size="xs" />
+                      <span>
+                        {formatColourLabel(col)} · {count}
+                      </span>
+                    </span>
                   </Badge>
                 ))}
               </div>

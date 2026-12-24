@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, ShieldCheck, Trash2, Server } from 'lucide-react';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { Download, ShieldCheck, Trash2 } from 'lucide-react';
+import { PageHeader, InlineNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Display';
 import { Input, Label } from '@/components/ui/FormControls';
@@ -97,21 +97,13 @@ export function SettingsPage() {
       <PageHeader
         kicker="Account & Controls"
         title="Profile & Privacy"
-        description="Manage your style profile, privacy preferences, data export, and full cascading account deletion."
-        actions={
-          <Link to="/providers">
-            <Button variant="secondary" size="sm">
-              <Server className="h-3.5 w-3.5" />
-              Provider Status
-            </Button>
-          </Link>
-        }
+        description="Manage your style profile, privacy preferences, data export, and permanent account deletion."
       />
 
       {!isAuthenticated && (
         <div className="mb-8">
-          <ProviderNotice
-            title="Guest Mode"
+          <InlineNotice
+            title="Not Signed In"
             description="Sign in to update profile settings, export your data, or manage account deletion."
           />
         </div>
@@ -184,11 +176,11 @@ export function SettingsPage() {
               <label className="flex cursor-pointer items-start justify-between gap-4 border-t border-border pt-4">
                 <div>
                   <p className="text-sm font-medium text-ink">
-                    Opt-In AI Garment Attribute Estimation
+                    Automatic Photo Tagging (Optional)
                   </p>
                   <p className="text-xs text-ink-muted">
-                    When a vision provider is configured, allow sending garment photos for
-                    editable suggestions.
+                    Allow WARDRO to suggest garment details like colour and category from
+                    your photos when this feature is available.
                   </p>
                 </div>
                 <input
@@ -207,9 +199,8 @@ export function SettingsPage() {
             Private Storage Usage
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-            Images are compressed to WebP (~250 KB max) in your browser and stored
-            privately in Cloudflare D1 (no-card free tier, 20 MB per account / 500 MB
-            total database ceiling).
+            You have 20 MB of private photo space for your wardrobe. Deleting unused
+            garment photos frees up space right away.
           </p>
           {(() => {
             const usedBytes = storageUsage?.usedBytes ?? 0;
@@ -239,8 +230,8 @@ export function SettingsPage() {
                     role="alert"
                     className="border border-warning/40 bg-warning-bg px-3.5 py-2 text-xs text-warning"
                   >
-                    You have used {pct}% of your 20 MB storage quota. Delete unused
-                    garment photos to free space.
+                    You have used {pct}% of your 20 MB photo space. Delete unused garment
+                    photos to free up room.
                   </p>
                 )}
               </div>
@@ -253,8 +244,8 @@ export function SettingsPage() {
             Export &amp; Deletion
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-            Export your structured wardrobe data as JSON or permanently delete your
-            account and all private stored images via cascading database deletion.
+            Download a copy of your wardrobe data or permanently remove your account and
+            all saved items and photos.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button

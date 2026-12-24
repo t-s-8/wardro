@@ -5,7 +5,7 @@
 
 ![WARDRO editorial flatlay](./public/images/feature-flatlay.jpg)
 
-WARDRO lets you photograph the clothes you actually own, build a private digital closet, generate grounded outfits using deterministic rules (or optional AI ranking), run wardrobe gap analysis, maintain an intentional shopping wishlist, and plan weekly rotations — without fake AI results, scraping, or hidden paid services.
+WARDRO lets you photograph the clothes you actually own, build a private digital closet with a 9-family garment colour palette (plus custom hex shades for primary and secondary colours), generate grounded outfits, compose transparent cutout cards (`1080×1350` export), run wardrobe gap analysis, maintain a wishlist, and plan weekly rotations — without fake AI results, scraping, or hidden paid services.
 
 ---
 
@@ -68,6 +68,7 @@ Copy [.env.example](./.env.example) to `.dev.vars` (local, gitignored) or set pr
 3. **Password Reset Requires an Email Provider:** Without `EMAIL_PROVIDER` (`resend` or `brevo`), `EMAIL_API_KEY`, and `EMAIL_FROM`, the `"Forgot?"` link is hidden and `/auth?mode=reset` plainly states recovery is disabled. When using Brevo, the sender address in `EMAIL_FROM` must be verified in the Brevo dashboard first or Brevo will reject sends.
 4. **Rate-Limit Pruning:** A daily Cloudflare Workers cron trigger (`0 3 * * *`) prunes expired `rate_limit_buckets` rows older than 24 hours.
 5. **AI Privacy:** Google Gemini's free tier may use prompts/responses to improve models. WARDRO enforces `ai_analysis_opt_in` server-side (`403 ai_opt_in_required`).
+6. **Monitoring Endpoint Only:** `GET /api/v1/health` remains available for uptime checks, while all developer-facing status pages (`/providers`, `/api/v1/providers/status`) have been removed from the app. The client queries `GET /api/v1/capabilities` for plain feature-availability booleans only.
 
 ---
 

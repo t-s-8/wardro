@@ -69,6 +69,8 @@ const NEUTRALS = new Set([
   'navy',
   'camel',
   'brown',
+  'tan',
+  'espresso',
 ]);
 
 const FORMALITY_RANK: Record<Formality, number> = {

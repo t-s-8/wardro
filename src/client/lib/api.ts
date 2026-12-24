@@ -1,7 +1,6 @@
 import type {
   Occasion,
   OutfitGenerateRequest,
-  ProviderStatus,
   StyleDirection,
   WardrobeCategory,
   WardrobeItemInput,
@@ -226,23 +225,14 @@ export interface WearHistoryDto {
   createdAt: string;
 }
 
-export interface HealthData {
-  service: string;
-  version: string;
-  milestone: number;
-  status: string;
-  databaseBound: boolean;
-  storageMode: string;
-  timestamp: string;
-}
-
-export interface ProvidersStatusData {
-  providers: ProviderStatus[];
+export interface CapabilitiesData {
+  passwordResetAvailable: boolean;
+  aiAnalysisAvailable: boolean;
+  aiStylingAvailable: boolean;
 }
 
 export const api = {
-  health: () => fetchJson<HealthData>('/api/v1/health'),
-  providersStatus: () => fetchJson<ProvidersStatusData>('/api/v1/providers/status'),
+  capabilities: () => fetchJson<CapabilitiesData>('/api/v1/capabilities'),
 
   // Better Auth endpoints
   async signUp(input: { name: string; email: string; password: string }) {

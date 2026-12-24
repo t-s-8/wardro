@@ -9,12 +9,11 @@ import {
   type Occasion,
   type StyleDirection,
 } from '@shared/schemas';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { PageHeader } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, EmptyState } from '@/components/ui/Display';
 import { Input, Label, Select } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
-import { useProvidersStatus } from '@/hooks/useProvidersStatus';
 import { useSession } from '@/hooks/useSession';
 import { api, type GeneratedOutfitDto } from '@/lib/api';
 import { OutfitCompositionCard } from '@/components/outfit/OutfitCompositionCard';
@@ -23,9 +22,6 @@ export function StylistPage() {
   const { notify } = useToast();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useSession();
-  const { data: providersData } = useProvidersStatus();
-  const textProviderActive =
-    providersData?.providers.find((p) => p.id === 'textGeneration')?.configured ?? false;
 
   const [mode, setMode] = React.useState<'wardrobe_only' | 'trend_inspired'>(
     'wardrobe_only',
@@ -139,21 +135,6 @@ export function StylistPage() {
         title="AI Stylist"
         description="Build balanced combinations strictly from garments you genuinely own. Every pairing explains colour harmony, formality, and balance."
       />
-
-      <div className="mb-8">
-        <ProviderNotice
-          title={
-            textProviderActive
-              ? 'AI Ranking & Explanations Active'
-              : 'Deterministic Rule Engine Active (No API Key Needed)'
-          }
-          description={
-            textProviderActive
-              ? 'Server-side AI ranks combinations and every returned item ID is strictly validated against your wardrobe.'
-              : 'Runs locally on colour harmony, formality balance, occasion match, and recent wear history — zero paid AI key required.'
-          }
-        />
-      </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
         <Card className="h-fit p-6 lg:col-span-4">
@@ -271,7 +252,7 @@ export function StylistPage() {
                 </h2>
                 {engineUsed && (
                   <Badge tone="neutral">
-                    {engineUsed === 'gemini_ranked' ? 'AI Ranked' : 'Rule Engine'}
+                    {engineUsed === 'gemini_ranked' ? 'AI Ranked' : 'Smart Pairing'}
                   </Badge>
                 )}
               </div>

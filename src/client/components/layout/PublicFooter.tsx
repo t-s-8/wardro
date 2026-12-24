@@ -34,13 +34,8 @@ export function PublicFooter() {
             </ul>
           </div>
           <div>
-            <p className="editorial-kicker mb-4">Transparency</p>
+            <p className="editorial-kicker mb-4">Account</p>
             <ul className="space-y-2.5 text-sm text-ink-secondary">
-              <li>
-                <Link to="/providers" className="hover:text-ink">
-                  Provider Status
-                </Link>
-              </li>
               <li>
                 <Link to="/app/settings" className="hover:text-ink">
                   Privacy &amp; Controls
@@ -48,19 +43,14 @@ export function PublicFooter() {
               </li>
               <li>
                 <Link to="/onboarding" className="hover:text-ink">
-                  Onboarding Preview
+                  Style Setup
                 </Link>
               </li>
             </ul>
           </div>
         </div>
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-ink-muted sm:flex-row sm:items-center">
-          <p>
-            © {new Date().getFullYear()} WARDRO. Built privately, honestly, and openly.
-          </p>
-          <p className="uppercase tracking-[0.12em]">
-            Milestone 1 — Editorial Foundation
-          </p>
+          <p>© {new Date().getFullYear()} WARDRO. Your wardrobe, organised privately.</p>
         </div>
       </div>
     </footer>

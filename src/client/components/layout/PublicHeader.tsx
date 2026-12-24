@@ -4,11 +4,10 @@ import { Menu, X } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { Button } from '@/components/ui/Button';
 
-const NAV_LINKS = [
+const NAV_LINKS: Array<{ href?: string; to?: string; label: string }> = [
   { href: '#features', label: 'Features' },
   { href: '#philosophy', label: 'Philosophy' },
   { href: '#privacy', label: 'Privacy' },
-  { to: '/providers', label: 'System Status' },
 ];
 
 export function PublicHeader() {

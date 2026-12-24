@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Compass, ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { PageHeader, InlineNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Card, EmptyState } from '@/components/ui/Display';
 import { Input, Label } from '@/components/ui/FormControls';
@@ -86,9 +86,9 @@ export function InspirationPage() {
       />
 
       <div className="mb-8">
-        <ProviderNotice
-          title="Lawful Sources Only"
-          description="WARDRO never scrapes Pinterest or rehosts unpermitted images. Every saved reference retains its original link and credit."
+        <InlineNotice
+          title="Attributed Sources Only"
+          description="Save inspiration looks with their original link and creator credit."
         />
       </div>
 

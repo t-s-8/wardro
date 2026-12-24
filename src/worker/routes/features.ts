@@ -37,8 +37,8 @@ function requireUserAndDb(c: Context<WorkerContext>) {
         {
           ok: false,
           error: {
-            code: 'db_unavailable',
-            message: 'Database binding is not configured.',
+            code: 'service_unavailable',
+            message: 'This service is temporarily unavailable. Please try again shortly.',
           },
         },
         503,

@@ -1,7 +1,9 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Heart, Layers, Shirt, Trash2 } from 'lucide-react';
+import { formatColourLabel } from '@shared/schemas';
 import { PageHeader } from '@/components/shared/Common';
+import { ColourSwatchDot } from '@/components/ui/ColourPicker';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, Skeleton } from '@/components/ui/Display';
 import { useSession } from '@/hooks/useSession';
@@ -61,7 +63,7 @@ export function OutfitDetailPage() {
       {!query.isLoading && !outfit && (
         <EmptyState
           icon={<Layers className="h-5 w-5" strokeWidth={1.5} />}
-          kicker={id ? `Reference: ${id}` : 'Not Found'}
+          kicker="Not Found"
           title="Outfit not found"
           description="Sign in with the owning account or return to the AI Stylist to generate and save outfits."
           action={
@@ -129,7 +131,10 @@ export function OutfitDetailPage() {
                   <h2 className="mt-2 font-editorial text-2xl font-medium text-ink">
                     {item.name}
                   </h2>
-                  <p className="mt-1 text-xs text-ink-secondary">{item.primaryColour}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-secondary">
+                    <ColourSwatchDot colour={item.primaryColour} size="xs" />
+                    <span>{formatColourLabel(item.primaryColour)}</span>
+                  </p>
                 </div>
               </Card>
             ))}

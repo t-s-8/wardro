@@ -1,8 +1,5 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
 import { Info, ShieldAlert } from 'lucide-react';
-import { Badge } from '@/components/ui/Display';
-import type { ProviderStatus } from '@shared/schemas';
 
 export function PageHeader({
   kicker,
@@ -31,29 +28,14 @@ export function PageHeader({
   );
 }
 
-export function ProviderStatusBadge({ mode }: { mode: ProviderStatus['mode'] }) {
-  switch (mode) {
-    case 'active':
-      return <Badge tone="success">Active</Badge>;
-    case 'fallback':
-      return <Badge tone="neutral">Rule-Based / Local</Badge>;
-    case 'pending_milestone':
-      return <Badge tone="warning">Next Milestone</Badge>;
-    case 'not_configured':
-      return <Badge tone="warning">Needs Configuration</Badge>;
-  }
-}
-
-export function ProviderNotice({
+export function InlineNotice({
   title,
   description,
   tone = 'info',
-  showStatusLink = true,
 }: {
   title: string;
   description: string;
   tone?: 'info' | 'warning';
-  showStatusLink?: boolean;
 }) {
   return (
     <div
@@ -73,14 +55,6 @@ export function ProviderNotice({
         <p className="font-medium uppercase tracking-[0.12em] text-ink">{title}</p>
         <p className="mt-1">{description}</p>
       </div>
-      {showStatusLink && (
-        <Link
-          to="/providers"
-          className="shrink-0 text-[11px] font-medium uppercase tracking-[0.12em] text-ink underline underline-offset-4 hover:text-taupe"
-        >
-          Provider Status
-        </Link>
-      )}
     </div>
   );
 }

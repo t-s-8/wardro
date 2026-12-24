@@ -9,7 +9,7 @@ import {
   WishlistItemInputSchema,
   type WishlistItemInput,
 } from '@shared/schemas';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { PageHeader, InlineNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, EmptyState } from '@/components/ui/Display';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
@@ -109,9 +109,9 @@ export function WishlistPage() {
       />
 
       <div className="mb-8">
-        <ProviderNotice
-          title="No Fabricated Prices or Links"
-          description="No live shopping feed provider is configured. All merchant URLs and budgets remain user-entered."
+        <InlineNotice
+          title="Entered by You"
+          description="Prices and store links are added manually — automatic store feeds are not available yet."
         />
       </div>
 

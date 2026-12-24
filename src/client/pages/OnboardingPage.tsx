@@ -94,7 +94,7 @@ export function OnboardingPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-5 py-12 sm:px-8 lg:py-16">
-        <p className="editorial-kicker mb-3">First-Run Preferences · All Optional</p>
+        <p className="editorial-kicker mb-3">Style Preferences · All Optional</p>
         <h1 className="font-editorial text-4xl font-medium text-ink sm:text-5xl">
           Tailor your styling context.
         </h1>
@@ -199,8 +199,8 @@ export function OnboardingPage() {
                   Image Processing &amp; Privacy Notice
                 </h2>
                 <p className="text-xs leading-relaxed text-ink-secondary">
-                  Wardrobe photos are stored privately for your account only (no-card D1
-                  chunked storage). Optional AI analysis never runs without your consent.
+                  Wardrobe photos are stored privately for your account only. Optional
+                  photo tagging never runs without your permission.
                 </p>
                 <label className="flex cursor-pointer items-start gap-3 pt-1 text-xs text-ink">
                   <input

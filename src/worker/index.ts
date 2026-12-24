@@ -2,7 +2,7 @@ import type { ScheduledController } from '@cloudflare/workers-types';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
-import { OnboardingPreferencesSchema, type ProviderStatus } from '@shared/schemas';
+import { OnboardingPreferencesSchema } from '@shared/schemas';
 import { buildClearAuthCookieHeaders, createAuth } from './lib/auth';
 import { isPasswordResetEnabled } from './lib/email';
 import type { Env, WorkerContext } from './lib/env';
@@ -44,8 +44,8 @@ app.all('/api/auth/*', async (c) => {
       {
         ok: false,
         error: {
-          code: 'db_unavailable',
-          message: 'D1 database binding is not configured.',
+          code: 'service_unavailable',
+          message: 'This service is temporarily unavailable. Please try again shortly.',
         },
       },
       503,
@@ -94,131 +94,6 @@ app.use('/api/v1/*', async (c, next) => {
   await next();
 });
 
-function buildProviderStatuses(env: Env): ProviderStatus[] {
-  const hasDb = Boolean(env.DB);
-  const hasGemini = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 0);
-  const hasEnhancement = Boolean(
-    env.IMAGE_ENHANCEMENT_API_KEY && env.IMAGE_ENHANCEMENT_API_KEY.trim().length > 0,
-  );
-  const hasEmail = isPasswordResetEnabled(env);
-  const hasWeather = Boolean(
-    env.WEATHER_API_KEY && env.WEATHER_API_KEY.trim().length > 0,
-  );
-
-  return [
-    {
-      id: 'database',
-      label: 'Cloudflare D1 Database',
-      configured: hasDb,
-      required: true,
-      mode: hasDb ? 'active' : 'not_configured',
-      summary: hasDb
-        ? 'Active SQLite serverless database with versioned migrations and per-user ownership checks.'
-        : 'D1 binding (DB) is not attached in this environment.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'auth',
-      label: 'Better Auth (Accounts & Sessions)',
-      configured: hasDb,
-      required: true,
-      mode: hasDb ? 'active' : 'not_configured',
-      summary: hasDb
-        ? 'Email/password accounts with secure HTTP-only cookies, CSRF origin validation, and rate limits.'
-        : 'Requires D1 database binding.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'storage',
-      label: 'Private Media Storage (No-Card D1 Chunked)',
-      configured: hasDb,
-      required: true,
-      mode: hasDb ? 'active' : 'not_configured',
-      summary: hasDb
-        ? 'No credit card required. Stores validated images (<=1.5 MB/file, 20 MB/user quota, chunked <=256 KB rows) privately in D1 behind authenticated ownership checks. R2 remains an optional drop-in later.'
-        : 'Requires D1 database binding.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'vision',
-      label: 'Garment Vision Recognition',
-      configured: hasGemini,
-      required: false,
-      mode: hasGemini ? 'active' : 'fallback',
-      summary: hasGemini
-        ? 'Server-side Gemini vision key detected. Suggestions remain editable and require confirmation.'
-        : 'Not configured. Manual garment entry works completely without an API key.',
-      privacyNote:
-        'Free-tier Gemini API data may be used by Google to improve models. Only opt-in garment photos should be sent.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'textGeneration',
-      label: 'AI Outfit Ranking & Styling Notes',
-      configured: hasGemini,
-      required: false,
-      mode: hasGemini ? 'active' : 'fallback',
-      summary: hasGemini
-        ? 'Optional server-side Gemini ranking active. Output item IDs are strictly validated against your wardrobe.'
-        : 'Deterministic colour/formality/occasion outfit engine runs automatically with zero API key.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'imageEnhancement',
-      label: 'Studio Image Enhancement',
-      configured: hasEnhancement,
-      required: false,
-      mode: hasEnhancement ? 'active' : 'fallback',
-      summary: hasEnhancement
-        ? 'Optional generative enhancement provider configured. Originals are always preserved separately.'
-        : 'Non-destructive browser crop, rotate, resize, brightness, and contrast tools work locally with zero keys.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'inspiration',
-      label: 'Fashion Inspiration Sources',
-      configured: true,
-      required: false,
-      mode: 'active',
-      summary:
-        'User-submitted attributed references persist in D1. Third-party scraping is never used.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'shopping',
-      label: 'Smart Shopping Feed',
-      configured: false,
-      required: false,
-      mode: 'fallback',
-      summary:
-        'Deterministic gap analysis and manual wishlist work with zero fabricated prices or links.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'weather',
-      label: 'Local Weather Context',
-      configured: hasWeather,
-      required: false,
-      mode: hasWeather ? 'active' : 'not_configured',
-      summary: hasWeather
-        ? 'Optional weather lookup configured.'
-        : 'Not configured. Season-based filtering remains available manually.',
-      cardRequired: 'no',
-    },
-    {
-      id: 'email',
-      label: 'Transactional Email Delivery',
-      configured: hasEmail,
-      required: false,
-      mode: hasEmail ? 'active' : 'not_configured',
-      summary: hasEmail
-        ? 'Email delivery configured for verification and password resets.'
-        : 'Not configured. Password reset emails cannot be sent yet and will not be faked.',
-      cardRequired: 'varies',
-    },
-  ];
-}
-
 app.get('/api/v1/health', (c) => {
   return c.json({
     ok: true,
@@ -234,11 +109,16 @@ app.get('/api/v1/health', (c) => {
   });
 });
 
-app.get('/api/v1/providers/status', (c) => {
+app.get('/api/v1/capabilities', (c) => {
+  const hasGemini = Boolean(
+    c.env.GEMINI_API_KEY && c.env.GEMINI_API_KEY.trim().length > 0,
+  );
   return c.json({
     ok: true,
     data: {
-      providers: buildProviderStatuses(c.env),
+      passwordResetAvailable: isPasswordResetEnabled(c.env),
+      aiAnalysisAvailable: hasGemini,
+      aiStylingAvailable: hasGemini,
     },
   });
 });

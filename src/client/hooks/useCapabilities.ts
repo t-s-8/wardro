@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
-export function useProvidersStatus() {
+export function useCapabilities() {
   return useQuery({
-    queryKey: ['providers', 'status'],
-    queryFn: api.providersStatus,
+    queryKey: ['capabilities'],
+    queryFn: api.capabilities,
     staleTime: 60_000,
     retry: 1,
   });

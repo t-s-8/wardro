@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { app } from '../../src/worker/index';
 
 describe('WARDRO Worker API', () => {
-  it('returns healthy status with security headers and no-card storage mode', async () => {
+  it('returns healthy status with security headers for monitoring', async () => {
     const res = await app.request('/api/v1/health', undefined, {});
     expect(res.status).toBe(200);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
@@ -18,43 +18,35 @@ describe('WARDRO Worker API', () => {
     expect(body.data.status).toBe('healthy');
   });
 
-  it('reports truthful provider statuses without requiring a credit card for storage', async () => {
+  it('removes the developer-facing /api/v1/providers/status route', async () => {
     const res = await app.request('/api/v1/providers/status', undefined, {});
-    expect(res.status).toBe(200);
-
-    const body = (await res.json()) as {
-      ok: boolean;
-      data: {
-        providers: Array<{
-          id: string;
-          configured: boolean;
-          mode: string;
-          cardRequired?: string;
-        }>;
-      };
-    };
-    const storage = body.data.providers.find((p) => p.id === 'storage');
-    expect(storage?.cardRequired).toBe('no');
-
-    const tryOn = body.data.providers.find((p) => p.id === 'tryOn');
-    expect(tryOn).toBeUndefined();
+    expect(res.status).toBe(404);
   });
 
-  it('detects optional Gemini key without exposing its value', async () => {
+  it('returns plain boolean capabilities without exposing provider names or secrets', async () => {
     const secret = 'super-secret-test-key-should-never-leak';
-    const res = await app.request('/api/v1/providers/status', undefined, {
+    const res = await app.request('/api/v1/capabilities', undefined, {
       GEMINI_API_KEY: secret,
     });
+    expect(res.status).toBe(200);
+
     const rawText = await res.text();
     expect(rawText).not.toContain(secret);
+    expect(rawText.toLowerCase()).not.toContain('gemini');
+    expect(rawText.toLowerCase()).not.toContain('brevo');
+    expect(rawText.toLowerCase()).not.toContain('resend');
 
     const body = JSON.parse(rawText) as {
       ok: boolean;
-      data: { providers: Array<{ id: string; configured: boolean; mode: string }> };
+      data: {
+        passwordResetAvailable: boolean;
+        aiAnalysisAvailable: boolean;
+        aiStylingAvailable: boolean;
+      };
     };
-    const vision = body.data.providers.find((p) => p.id === 'vision');
-    expect(vision?.configured).toBe(true);
-    expect(vision?.mode).toBe('active');
+    expect(body.data.passwordResetAvailable).toBe(false);
+    expect(body.data.aiAnalysisAvailable).toBe(true);
+    expect(body.data.aiStylingAvailable).toBe(true);
   });
 
   it('blocks unauthenticated access to protected routes', async () => {

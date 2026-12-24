@@ -9,7 +9,6 @@ import {
   ShoppingBag,
   CalendarDays,
   Settings,
-  Server,
   Menu,
   X,
   Plus,
@@ -32,7 +31,6 @@ const PRIMARY_NAV = [
 
 const SECONDARY_NAV = [
   { to: '/app/settings', label: 'Profile & Privacy', icon: Settings },
-  { to: '/providers', label: 'Service Status', icon: Server },
 ];
 
 const MOBILE_BOTTOM_NAV = [
@@ -91,7 +89,7 @@ export function AppShell() {
           </nav>
 
           <div className="mt-8 space-y-1 border-t border-border pt-6">
-            <p className="editorial-kicker mb-3 px-3.5">System</p>
+            <p className="editorial-kicker mb-3 px-3.5">Account</p>
             {SECONDARY_NAV.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -131,7 +129,7 @@ export function AppShell() {
           ) : (
             <div>
               <p className="font-medium uppercase tracking-[0.12em] text-ink-secondary">
-                Guest Session
+                Not Signed In
               </p>
               <Link
                 to="/auth?mode=signin"

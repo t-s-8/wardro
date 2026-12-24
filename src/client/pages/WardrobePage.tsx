@@ -13,10 +13,12 @@ import {
 import {
   CATEGORY_LABELS,
   STATUS_LABELS,
+  formatColourLabel,
   type ItemStatus,
   type WardrobeCategory,
 } from '@shared/schemas';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { PageHeader, InlineNotice } from '@/components/shared/Common';
+import { ColourSwatchDot } from '@/components/ui/ColourPicker';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/FormControls';
 import { Badge, Card, EmptyState, Skeleton } from '@/components/ui/Display';
@@ -74,11 +76,11 @@ export function WardrobePage() {
     onError: (err) => {
       notify({
         tone: 'info',
-        title: 'AI recognition unavailable',
+        title: 'Photo tagging unavailable',
         description:
           err instanceof Error
             ? err.message
-            : 'Configure GEMINI_API_KEY in server secrets for optional recognition.',
+            : 'Automatic photo tagging is not available yet. You can add details manually.',
       });
     },
   });
@@ -90,7 +92,7 @@ export function WardrobePage() {
       <PageHeader
         kicker="Digital Closet"
         title="Wardrobe"
-        description="Search, filter, and organise every garment you own. Original photos are preserved separately from enhancements."
+        description="Search, filter, and organise every garment you own. Your original photo is always kept one tap away."
         actions={
           <Link to="/app/wardrobe/new">
             <Button>
@@ -103,9 +105,9 @@ export function WardrobePage() {
 
       {!isAuthenticated && (
         <div className="mb-7">
-          <ProviderNotice
-            title="Sign In Required for Persistence"
-            description="Create a free account (no card required) to upload photos and store your wardrobe privately."
+          <InlineNotice
+            title="Sign In Required to Save"
+            description="Create a free account to upload photos and store your wardrobe privately."
           />
         </div>
       )}
@@ -281,10 +283,13 @@ export function WardrobePage() {
                     <h2 className="mt-1 font-editorial text-2xl font-medium text-ink">
                       {item.name}
                     </h2>
-                    <p className="mt-1 text-xs text-ink-secondary">
-                      {item.primaryColour}
-                      {item.brand ? ` · ${item.brand}` : ''}
-                      {item.material ? ` · ${item.material}` : ''}
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-secondary">
+                      <ColourSwatchDot colour={item.primaryColour} size="xs" />
+                      <span>
+                        {formatColourLabel(item.primaryColour)}
+                        {item.brand ? ` · ${item.brand}` : ''}
+                        {item.material ? ` · ${item.material}` : ''}
+                      </span>
                     </p>
                   </div>
 
@@ -308,8 +313,8 @@ export function WardrobePage() {
                       {item.originalObjectKey && (
                         <button
                           type="button"
-                          aria-label="Run optional AI attribute recognition"
-                          title="Optional AI recognition"
+                          aria-label="Suggest details from photo"
+                          title="Suggest details from photo"
                           onClick={() => analyseMutation.mutate(item.id)}
                           className="flex h-8 w-8 items-center justify-center border border-border text-ink-secondary hover:border-ink hover:text-ink"
                         >

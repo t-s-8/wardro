@@ -27,7 +27,7 @@ const CAPABILITIES = [
     number: '02',
     title: 'Grounded Outfit Studio',
     description:
-      'Build cohesive outfits strictly from clothes you actually own. Rule-based harmony works out of the box; optional AI adds ranking and reasoning.',
+      'Build cohesive outfits strictly from clothes you actually own, paired by colour harmony, formality, and occasion.',
   },
   {
     icon: Compass,
@@ -56,7 +56,7 @@ const PRINCIPLES = [
   'Your real closet is the sole source of truth — AI never invents garments you do not own.',
   'Original photographs remain untouched; enhancements require your explicit approval.',
   'Every account and photograph is private by default with independent deletion controls.',
-  'Optional paid AI providers are never activated silently or faked with mock results.',
+  'No fake previews, no surprise charges, and no made-up items.',
 ];
 
 export function LandingPage() {
@@ -96,8 +96,7 @@ export function LandingPage() {
               </div>
               <p className="mt-5 flex items-center gap-2 text-xs text-ink-muted">
                 <Lock className="h-3.5 w-3.5 text-taupe" />
-                Private by default · Works without paid AI keys · No personal photo
-                required
+                Private by default · Free to use · No personal photo required
               </p>
             </div>
 
@@ -173,13 +172,6 @@ export function LandingPage() {
                 Everything a thoughtful closet requires.
               </h2>
             </div>
-            <Link
-              to="/providers"
-              className="editorial-link uppercase tracking-[0.14em] text-ink-secondary hover:text-ink"
-            >
-              Inspect live provider status
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
           </div>
 
           <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
@@ -211,8 +203,8 @@ export function LandingPage() {
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-canvas/75">
                 Uploading a personal photograph is never required to use the digital
-                wardrobe. When optional AI providers are unavailable, WARDRO tells you
-                plainly and keeps core wardrobe tools working.
+                wardrobe. When a feature is not available yet, WARDRO tells you plainly
+                and keeps your closet working.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
@@ -230,7 +222,7 @@ export function LandingPage() {
                   size="lg"
                   className="border-canvas/35 text-canvas hover:border-canvas hover:bg-canvas/10"
                 >
-                  Onboarding Flow
+                  Get Started
                 </Button>
               </Link>
             </div>

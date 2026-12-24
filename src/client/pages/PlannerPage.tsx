@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, Plus, Trash2 } from 'lucide-react';
 import { OCCASION_LABELS } from '@shared/schemas';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { PageHeader, InlineNotice } from '@/components/shared/Common';
 import { Badge, Card } from '@/components/ui/Display';
 import { Button } from '@/components/ui/Button';
 import { Input, Label, Select } from '@/components/ui/FormControls';
@@ -102,7 +102,7 @@ export function PlannerPage() {
 
       {!isAuthenticated && (
         <div className="mb-8">
-          <ProviderNotice
+          <InlineNotice
             title="Sign In to Save Your Calendar"
             description="Schedule looks across upcoming dates and log wear history privately once signed in."
           />

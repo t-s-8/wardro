@@ -7,7 +7,6 @@ import { ArrowLeft, ImagePlus, RotateCw, Trash2, Info } from 'lucide-react';
 import { z } from 'zod';
 import {
   CATEGORY_LABELS,
-  COLOR_SWATCHES,
   OCCASION_LABELS,
   SEASON_LABELS,
   STATUS_LABELS,
@@ -17,8 +16,9 @@ import {
   type WardrobeCategory,
   type WardrobeItemInput,
 } from '@shared/schemas';
-import { PageHeader, ProviderNotice } from '@/components/shared/Common';
+import { PageHeader, InlineNotice } from '@/components/shared/Common';
 import { Button } from '@/components/ui/Button';
+import { ColourPicker } from '@/components/ui/ColourPicker';
 import { Card } from '@/components/ui/Display';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
 import { useToast } from '@/components/ui/Toast';
@@ -102,9 +102,8 @@ export function WardrobeItemFormPage() {
     if (!isAuthenticated) {
       notify({
         tone: 'info',
-        title: 'Validation passed — sign in to save',
-        description:
-          'Create a free account to store garments privately in Cloudflare D1.',
+        title: 'Sign in to save this garment',
+        description: 'Create a free account to save garments privately to your closet.',
       });
       return;
     }
@@ -194,9 +193,9 @@ export function WardrobeItemFormPage() {
 
       {!isAuthenticated && (
         <div className="mb-7">
-          <ProviderNotice
-            title="Guest Mode"
-            description="Form validation works right now. Sign in to upload photos and save this garment privately in Cloudflare D1."
+          <InlineNotice
+            title="Preview Mode"
+            description="Sign in to upload photos and save this garment privately to your closet."
           />
         </div>
       )}
@@ -228,7 +227,7 @@ export function WardrobeItemFormPage() {
                     Select Garment Photo
                   </span>
                   <span className="mt-1.5 text-xs text-ink-muted">
-                    JPEG, PNG, or WebP · Auto-compressed to WebP (~250 KB max)
+                    JPEG, PNG, or WebP · Automatically resized to fit your closet
                   </span>
                   <input
                     type="file"
@@ -362,35 +361,35 @@ export function WardrobeItemFormPage() {
             </div>
           </div>
 
-          <div>
-            <Label htmlFor="item-colour" className="mb-2">
-              Primary Colour *
-            </Label>
-            <div className="mb-2.5 flex flex-wrap gap-2">
-              {COLOR_SWATCHES.map((swatch) => {
-                const selected = form.watch('primaryColour') === swatch.name;
-                return (
-                  <button
-                    key={swatch.name}
-                    type="button"
-                    aria-label={`Select colour ${swatch.name}`}
-                    onClick={() => form.setValue('primaryColour', swatch.name)}
-                    className={`flex items-center gap-1.5 border px-2.5 py-1 text-[11px] transition-colors ${
-                      selected
-                        ? 'border-ink bg-surface font-medium text-ink'
-                        : 'border-border bg-paper text-ink-secondary hover:border-ink-muted'
-                    }`}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full border border-ink/15"
-                      style={{ backgroundColor: swatch.hex }}
-                    />
-                    {swatch.name}
-                  </button>
-                );
-              })}
+          <div className="space-y-5">
+            <div>
+              <Label className="mb-2">Primary Colour *</Label>
+              <ColourPicker
+                idPrefix="primary-colour"
+                value={form.watch('primaryColour')}
+                onChange={(next) =>
+                  form.setValue('primaryColour', next, { shouldValidate: true })
+                }
+              />
+              {form.formState.errors.primaryColour && (
+                <p className="mt-1.5 text-xs text-danger">
+                  {form.formState.errors.primaryColour.message}
+                </p>
+              )}
             </div>
-            <Input id="item-colour" {...form.register('primaryColour')} />
+
+            <div>
+              <Label className="mb-2">Secondary Colours (Optional, up to 5)</Label>
+              <ColourPicker
+                idPrefix="secondary-colour"
+                multiple
+                max={5}
+                value={form.watch('secondaryColours') ?? []}
+                onChange={(next) =>
+                  form.setValue('secondaryColours', next, { shouldValidate: true })
+                }
+              />
+            </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-3">
